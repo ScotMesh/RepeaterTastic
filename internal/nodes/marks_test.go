@@ -69,3 +69,37 @@ func TestRelayWithItsOwnRadioIsToldWhomToIgnore(t *testing.T) {
 		t.Fatalf("a star became relay priority: %v", star)
 	}
 }
+
+func TestForgottenNodesLeaveTheNodeAndStayAway(t *testing.T) {
+	const gone, kept = 0x11112222, 0x33334444
+	fake := mtclienttest.New(hostedNum)
+	old := uint32(time.Now().Add(-30 * 24 * time.Hour).Unix())
+	fake.Update(func(s *mtclienttest.State) {
+		s.Others = []*pb.NodeInfo{{Num: gone, LastHeard: old, User: &pb.User{LongName: "Gone"}}, {Num: kept, LastHeard: old, User: &pb.User{LongName: "Kept"}}}
+	})
+	r := startNode(t, fake, t.TempDir(), 2*time.Second)
+	eventually(t, "both listed", func() bool {
+		_, a := r.h.DB.Get(gone)
+		_, b := r.h.DB.Get(kept)
+		return a && b
+	})
+	if n, err := r.h.Forget([]uint32{gone}); n != 1 || err != nil {
+		t.Fatalf("forgot %d, %v", n, err)
+	}
+	eventually(t, "removed from the node", func() bool {
+		for _, m := range fake.Admins() {
+			if m.GetRemoveByNodenum() == kept {
+				t.Fatal("removed a node nobody forgot")
+			}
+			if m.GetRemoveByNodenum() == gone {
+				return true
+			}
+		}
+		return false
+	})
+	r.h.SyncRemote(r.id, remoteState(r.n.client.Snapshot())) // the node may still list it
+	r.h.SyncRemote(r.id, mesh.RemoteState{NodeNum: hostedNum, User: &pb.User{}, Nodes: []*pb.NodeInfo{{Num: gone, LastHeard: old}}})
+	if _, ok := r.h.DB.Get(gone); ok {
+		t.Fatal("the node brought it back")
+	}
+}

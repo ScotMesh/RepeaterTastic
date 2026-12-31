@@ -262,6 +262,18 @@ full access to the host ([Sensors](sensors.md#who-can-add-one-and-what-that-mean
 The plugin system: its folder, the TCP address for attached plugins, URL installs, send budgets and
 plugins pinned by the config file. See [Plugins](plugins.md#configuration).
 
+### `cleanup`
+
+| Key | Meaning |
+| --- | --- |
+| `auto` | Remove old nodes once a day (default `false`) |
+| `days` | Not heard for this many days, 1-365 (default 7) |
+| `no_name` | Also nodes without a name |
+| `mqtt_only` | Also nodes heard only over MQTT |
+
+Set from **Clean up** on Nodes & map ([what it removes](web-gui.md#cleaning-up-old-nodes)). Takes effect
+without a restart.
+
 ## Backups
 
 **Configuration → Backup & restore → Download** saves one JSON file with the config (including MQTT

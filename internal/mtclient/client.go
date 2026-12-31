@@ -270,6 +270,13 @@ func clone[T proto.Message](m T) T {
 	return proto.Clone(m).(T)
 }
 
+// DropNode takes a node out of the mirror, after the node was told to remove it.
+func (c *Client) DropNode(num uint32) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	delete(c.snap.Nodes, num)
+}
+
 // Subscribe delivers events until the returned cancel is called. A slow subscriber misses
 // events rather than stalling the link.
 func (c *Client) Subscribe(buf int) (<-chan Event, func()) {

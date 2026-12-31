@@ -14,6 +14,9 @@ import (
 // markTimeout is how long a node gets to take one changed mark.
 const markTimeout = 30 * time.Second
 
+// forgetTimeout is how long a node gets to remove old nodes: each one makes it save its list.
+const forgetTimeout = 10 * time.Minute
+
 // MarkChanged gives the node a mark the operator has just changed. A node that isn't answering
 // gets it when it next connects.
 func (n *Node) MarkChanged(num uint32) {
@@ -24,6 +27,40 @@ func (n *Node) MarkChanged(num uint32) {
 			return markMsgs(h, id, s, num, true)
 		})
 	}()
+}
+
+// NodesForgotten clears the node's list of what the site has forgotten.
+func (n *Node) NodesForgotten() {
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), forgetTimeout)
+		defer cancel()
+		n.syncForgotten(ctx)
+	}()
+}
+
+// syncForgotten removes the nodes the site has forgotten one at a time: meshtasticd's own reset
+// would restart it and drop the ignored nodes too. Settings changes may slip in between.
+func (n *Node) syncForgotten(ctx context.Context) {
+	n.mu.Lock()
+	h, id := n.host, n.id
+	n.mu.Unlock()
+	s := n.client.Snapshot()
+	if h == nil || id == nil || !s.Connected || !n.seeded(s) {
+		return
+	}
+	for num, info := range s.Nodes {
+		if num == s.NodeNum() || !h.Forgotten(num, info.GetLastHeard()) {
+			continue
+		}
+		n.editMu.Lock()
+		_, err := n.client.Admin(ctx, &pb.AdminMessage{PayloadVariant: &pb.AdminMessage_RemoveByNodenum{RemoveByNodenum: num}})
+		n.editMu.Unlock()
+		if err != nil {
+			n.logf("meshtasticd: node %s didn't remove an old node: %v; the rest go on the next connection", id.NodeID(), err)
+			return
+		}
+		n.client.DropNode(num)
+	}
 }
 
 // syncMarks gives the node every mark it lacks.

@@ -113,6 +113,8 @@ func run(cfgPath string) error {
 	// The radios of the mast know each other's identities.
 	mesh.JoinSite(radioHosts(radios)...)
 	st := newSite(cfg, radios, log)
+	cleaner := mesh.NewCleaner(radios[0].host, cfg.Cleanup, log)
+	go cleaner.Run(ctx)
 
 	if cfg.MDNS.Enabled {
 		go runMDNS(ctx, radioHosts(radios), log)
@@ -130,7 +132,7 @@ func run(cfgPath string) error {
 		opts := web.Options{Config: cfg, Logs: logs, LogLevel: level, Plugins: pm,
 			Sensors: sh.Registry(), SensorsChanged: sh.Set,
 			Restart: func() { restartRequested.Store(true); stop() },
-			Site:    st, Version: version, Log: log}
+			Cleaner: cleaner, Site: st, Version: version, Log: log}
 		if err := startWeb(ctx, opts, radios, log); err != nil {
 			return err
 		}

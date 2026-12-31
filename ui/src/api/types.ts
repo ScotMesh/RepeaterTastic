@@ -208,6 +208,13 @@ export interface MeshNode {
   known_by?: string[]
 }
 
+export interface CleanupSettings {
+  auto: boolean
+  days: number
+  no_name: boolean
+  mqtt_only: boolean
+}
+
 export interface Packet {
   seq: number
   time: number

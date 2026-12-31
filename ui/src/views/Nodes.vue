@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, ref } from 'vue'
-import { ArrowDown, ArrowUp, Ban, BellOff, Lock, Search, Star } from '@lucide/vue'
+import { ArrowDown, ArrowUp, Ban, BellOff, Lock, Search, Star, Trash } from '@lucide/vue'
 import type { MeshNode } from '@/api/types'
 import { live, radioName } from '@/store/live'
 import NodeAvatar from '@/components/ui/NodeAvatar.vue'
@@ -8,6 +8,7 @@ import NodeDrawer from '@/components/nodes/NodeDrawer.vue'
 import IgnoreNodeModal from '@/components/nodes/IgnoreNodeModal.vue'
 import RadioFilter from '@/components/ui/RadioFilter.vue'
 import Spinner from '@/components/ui/Spinner.vue'
+import CleanUpModal from '@/components/nodes/CleanUpModal.vue'
 import { setMarks } from '@/composables/marks'
 import { now } from '@/composables/now'
 import { hwLabel, relTime, roleLabel, snrClass } from '@/lib/format'
@@ -41,6 +42,7 @@ const q = ref('')
 const scope = ref<'all' | 'active' | 'starred' | 'local' | 'key' | 'ignored'>('all')
 const radioFilter = ref('all')
 const ignoring = ref(false)
+const cleaning = ref(false)
 const severalRadios = computed(() => live.radios.length > 1)
 /** The radios that heard this node; own identities (empty heard_by) show their own radio. */
 function nodeRadios(n: MeshNode): string[] {
@@ -134,12 +136,15 @@ const cols = computed<{ key: SortKey; label: string; cls?: string }[]>(() => [
         <h2 class="page-title">Nodes &amp; map</h2>
         <p class="page-sub">The shared node DB every identity sees · {{ counts.active }} heard in the last 2 h</p>
       </div>
+      <div class="flex flex-wrap items-center gap-2">
+      <button type="button" class="btn btn-sm" @click="cleaning = true"><Trash class="size-3.5" />Clean up</button>
       <fieldset class="seg">
         <legend class="sr-only">Layout</legend>
         <button type="button" :aria-pressed="view === 'split'" class="max-lg:hidden" @click="setView('split')">Split</button>
         <button type="button" :aria-pressed="view === 'list'" @click="setView('list')">List</button>
         <button type="button" :aria-pressed="view === 'map'" @click="setView('map')">Map</button>
       </fieldset>
+      </div>
     </div>
 
     <div class="mb-3 flex flex-wrap items-center gap-2">
@@ -244,6 +249,7 @@ const cols = computed<{ key: SortKey; label: string; cls?: string }[]>(() => [
     </div>
 
     <NodeDrawer :node-id="selected" @close="selected = null" />
+    <CleanUpModal v-model="cleaning" />
     <IgnoreNodeModal v-model="ignoring" />
   </div>
 </template>

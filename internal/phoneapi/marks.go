@@ -7,8 +7,8 @@ import (
 	"github.com/ScotMesh/RepeaterTastic/internal/mesh"
 )
 
-// noteMark puts a star, ignore or mute an app gives its own node on the site's list, so it holds
-// for every identity. The node still gets the message and answers it.
+// noteMark puts a star, ignore, mute or removal an app gives its own node on the site's list, so it
+// holds for every identity. The node still gets the message and answers it.
 func (s *Session) noteMark(p *pb.MeshPacket) {
 	if p.GetDecoded().GetPortnum() != pb.PortNum_ADMIN_APP {
 		return
@@ -16,6 +16,15 @@ func (s *Session) noteMark(p *pb.MeshPacket) {
 	var m pb.AdminMessage
 	if proto.Unmarshal(p.GetDecoded().GetPayload(), &m) != nil {
 		return
+	}
+	if num := m.GetRemoveByNodenum(); num != 0 {
+		if _, err := s.host.Forget([]uint32{num}); err != nil {
+			s.log.Info("node removed in an app not forgotten", "identity", s.id.NodeID(), "err", err)
+		}
+		return
+	}
+	if c := m.GetAddContact(); c != nil {
+		_ = s.host.Marks().Remember(c.GetNodeNum())
 	}
 	num, change := s.markIn(&m)
 	if num == 0 || num == s.id.NodeNum {

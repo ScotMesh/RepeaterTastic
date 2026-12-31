@@ -7,6 +7,13 @@ The version is whatever `git describe` says, so a build between releases calls i
 
 ## Unreleased
 
+**Clean up old nodes.** *Clean up* on Nodes & map removes nodes not heard for a while (7 days unless you
+change it), and optionally those without a name or heard only over MQTT. It lists them first, and can
+run every day.
+
+- Starred, ignored and own nodes stay, and so do the relay's favourites.
+- Fixed: a node you pressed *Forget* on came back, because the identities still remembered it.
+
 **Star, mute and ignore nodes.** From Nodes & map, or from the Meshtastic app on any identity. There is
 one list for the whole site, so every radio and identity agrees.
 

@@ -386,13 +386,19 @@ is a Meshtastic routing error such as `NO_INTERFACE` or `MAX_RETRANSMIT`.
 | `POST /nodes/{node_id}/request-nodeinfo[?radio=<id>]` | `{"from"}` → 202 `{"status": "sent"}` |
 | `PUT /nodes/{node_id}/marks` | `{"favorite", "ignored", "muted"}`, any of them → the node |
 | `DELETE /nodes/{node_id}[?radio=<id>]` | → 204 |
+| `GET /nodes/cleanup` | → `{"settings": {"auto", "days", "no_name", "mqtt_only"}, "nodes": [Node]}`, the nodes a clean-up would remove now |
+| `PUT /nodes/cleanup` | the settings → like `GET` |
+| `POST /nodes/forget` | `{"node_ids": [...]}` → `{"removed": 2, "kept": 1}` |
 | `GET /nodes/{node_id}/sightings` | → `[{"radio_id", "radio_name", "last_heard", "snr", "rssi", "hops_away", "via_mqtt"}]` |
 
 - `from` is one of the radio's identities, or empty for its relay persona (400 otherwise).
 - A traceroute answers 429 when it can't be sent: one per identity every 30 seconds, or
   `NO_INTERFACE` in monitor or off mode. The result arrives as an SSE `traceroute` event, or an event
   with `error` after 60 seconds without a reply.
-- Deleting a local identity's node answers 409.
+- Deleting a node takes its star off and removes it from every radio and identity until it is heard
+  again. An ignored node, or one of this site's own identities, answers 409.
+- `forget` does the same for many, but keeps starred, ignored and own nodes and the relay's favourites
+  (`kept`). See [Cleaning up old nodes](web-gui.md#cleaning-up-old-nodes).
 - `marks` star, ignore or mute a node for the whole site, whether it has been heard or not. What you
   leave out stays as it is. Starring and ignoring exclude each other. One of this site's own
   identities answers 409. See [Star, mute and ignore](web-gui.md#star-mute-and-ignore).

@@ -341,6 +341,7 @@ func (n *Node) pushSettings(ctx context.Context, h *mesh.Host, id string) {
 	n.mu.Unlock()
 	if err == nil {
 		n.syncMarks(ctx)
+		n.syncForgotten(ctx)
 	}
 	if err == nil || ctx.Err() != nil {
 		return

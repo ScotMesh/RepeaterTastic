@@ -119,7 +119,7 @@ func (h *Host) SyncRemote(id *Identity, st RemoteState) {
 	id.applyRemoteState(st)
 	h.DB.Update(id.NodeNum, func(e *NodeEntry) { e.Local = true; e.User = id.UserCopy(); e.HopsAway = 0 })
 	for _, n := range st.Nodes {
-		if n.GetNum() == id.NodeNum || n.GetNum() == 0 {
+		if n.GetNum() == id.NodeNum || n.GetNum() == 0 || h.Forgotten(n.GetNum(), n.GetLastHeard()) {
 			continue
 		}
 		if n.User != nil {

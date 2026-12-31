@@ -104,7 +104,7 @@ async function mark(m: Marks) {
 async function forget() {
   const n = node.value
   if (!n) return
-  if (!(await confirmDialog({ title: `Forget ${n.long_name}?`, body: 'The node is removed from the shared node DB. It will reappear the next time it is heard.', confirm: 'Forget node', danger: true }))) return
+  if (!(await confirmDialog({ title: `Forget ${n.long_name}?`, body: 'It is removed from every identity, with its key and star. It comes back when it is next heard.', confirm: 'Forget node', danger: true }))) return
   try {
     await api.del(`/nodes/${enc(n.node_id)}`)
     delete live.nodes[n.node_id]
@@ -250,7 +250,7 @@ const nextHop = computed(() => (node.value?.next_hop ? nodeByLastByte(node.value
           <button type="button" class="btn btn-sm" :disabled="pending || !from" @click="traceroute"><Spinner v-if="pending" /><RouteIcon v-else class="size-3.5" />Traceroute</button>
           <button type="button" class="btn btn-sm" :disabled="nodeinfoBusy || !from" @click="requestNodeinfo"><Spinner v-if="nodeinfoBusy" /><IdCard v-else class="size-3.5" />Request NodeInfo</button>
           <button type="button" class="btn btn-sm" @click="dm"><MessagesSquare class="size-3.5" />Message</button>
-          <button type="button" class="btn btn-sm btn-ghost ml-auto hover:!text-bad" @click="forget"><Trash class="size-3.5" />Forget</button>
+          <button type="button" class="btn btn-sm btn-ghost ml-auto hover:!text-bad" :disabled="node.ignored" :title="node.ignored ? 'Allow the node first' : undefined" @click="forget"><Trash class="size-3.5" />Forget</button>
         </div>
 
         <div v-if="pending" class="mt-3 flex items-center gap-2 text-xs text-ink-3"><Spinner />Waiting for the route reply…</div>

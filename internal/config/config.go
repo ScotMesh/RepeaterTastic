@@ -44,6 +44,8 @@ type Config struct {
 	Sensors Sensors `yaml:"sensors,omitempty" json:"sensors"`
 	// Hosted says how meshtasticd runs the nodes (docs/meshtasticd-nodes.md).
 	Hosted Hosted `yaml:"hosted,omitempty" json:"hosted"`
+	// Cleanup says which nodes a clean-up removes, and whether it runs every day.
+	Cleanup mesh.Cleanup `yaml:"cleanup,omitempty" json:"cleanup"`
 
 	path string
 }
@@ -659,6 +661,9 @@ func (c *Config) PresetValue() (phy.Preset, error) {
 
 func (c *Config) Validate() error {
 	if err := c.validateOne(); err != nil {
+		return err
+	}
+	if err := c.Cleanup.Validate(); err != nil {
 		return err
 	}
 	switch strings.ToLower(c.LogLevel) {
