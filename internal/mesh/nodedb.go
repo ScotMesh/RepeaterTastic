@@ -28,7 +28,10 @@ type NodeEntry struct {
 	NextHop   uint8
 	Channel   uint32
 	Local     bool
-	Mark      // the operator's, filled in when an entry is read
+	// Neighbors are the nodes it says it hears, as of NeighborsAt.
+	Neighbors   []Neighbor
+	NeighborsAt time.Time
+	Mark        // the operator's, filled in when an entry is read
 }
 
 func (e *NodeEntry) PublicKey() []byte {
@@ -222,17 +225,27 @@ func (e NodeEntry) NodeInfo() *pb.NodeInfo {
 // ---------------------------------------------------------------------------------- persistence
 
 type nodeRecord struct {
-	Num       uint32  `json:"num"`
-	User      []byte  `json:"user,omitempty"`
-	Position  []byte  `json:"position,omitempty"`
-	Metrics   []byte  `json:"metrics,omitempty"`
-	LastHeard int64   `json:"last_heard"`
-	SNR       float32 `json:"snr"`
-	RSSI      int32   `json:"rssi"`
-	HopsAway  int     `json:"hops_away"`
-	ViaMQTT   bool    `json:"via_mqtt,omitempty"`
-	NextHop   uint8   `json:"next_hop,omitempty"`
-	Channel   uint32  `json:"channel,omitempty"`
+	Num         uint32     `json:"num"`
+	User        []byte     `json:"user,omitempty"`
+	Position    []byte     `json:"position,omitempty"`
+	Metrics     []byte     `json:"metrics,omitempty"`
+	LastHeard   int64      `json:"last_heard"`
+	SNR         float32    `json:"snr"`
+	RSSI        int32      `json:"rssi"`
+	HopsAway    int        `json:"hops_away"`
+	ViaMQTT     bool       `json:"via_mqtt,omitempty"`
+	NextHop     uint8      `json:"next_hop,omitempty"`
+	Channel     uint32     `json:"channel,omitempty"`
+	Neighbors   []Neighbor `json:"neighbors,omitempty"`
+	NeighborsAt int64      `json:"neighbors_at,omitempty"`
+}
+
+// unixMilli is t in ms, or 0 for no time.
+func unixMilli(t time.Time) int64 {
+	if t.IsZero() {
+		return 0
+	}
+	return t.UnixMilli()
 }
 
 func marshalOpt(m proto.Message) []byte {
@@ -258,7 +271,7 @@ func (db *NodeDB) Save(path string) error {
 		recs = append(recs, nodeRecord{
 			Num: e.Num, User: marshalOpt(e.User), Position: marshalOpt(e.Position), Metrics: marshalOpt(e.Metrics),
 			LastHeard: e.LastHeard.UnixMilli(), SNR: e.SNR, RSSI: e.RSSI, HopsAway: e.HopsAway, ViaMQTT: e.ViaMQTT,
-			NextHop: e.NextHop, Channel: e.Channel,
+			NextHop: e.NextHop, Channel: e.Channel, Neighbors: e.Neighbors, NeighborsAt: unixMilli(e.NeighborsAt),
 		})
 	}
 	db.dirty = false
@@ -282,7 +295,10 @@ func (db *NodeDB) Load(path string) error {
 	defer db.mu.Unlock()
 	for _, r := range recs {
 		e := &NodeEntry{Num: r.Num, SNR: r.SNR, RSSI: r.RSSI, HopsAway: r.HopsAway, ViaMQTT: r.ViaMQTT,
-			NextHop: r.NextHop, Channel: r.Channel}
+			NextHop: r.NextHop, Channel: r.Channel, Neighbors: r.Neighbors}
+		if r.NeighborsAt > 0 {
+			e.NeighborsAt = time.UnixMilli(r.NeighborsAt)
+		}
 		if r.LastHeard > 0 {
 			e.LastHeard = time.UnixMilli(r.LastHeard)
 		}

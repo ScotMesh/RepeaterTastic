@@ -337,7 +337,7 @@ Every identity can chat from the browser, the relay persona included.
 | --- | --- |
 | `GET /identities/{node_id}/conversations` | → `[{"key", "title", "last_text", "last_time", "unread"}]` |
 | `GET /identities/{node_id}/messages?conversation=&before=&limit=` | → `[Message]` |
-| `POST /identities/{node_id}/messages` | `{"to", "channel", "text", "want_ack"}` → 202 Message |
+| `POST /identities/{node_id}/messages` | `{"to", "channel", "text", "want_ack", "reply_to", "reaction"}` → 202 Message |
 | `POST /identities/{node_id}/conversations/{key}/read` | → 204 |
 
 - A conversation `key` is `ch:<index>` or `dm:!<node id>`. Every enabled channel is listed, with
@@ -347,6 +347,8 @@ Every identity can chat from the browser, the relay persona included.
   lists all of them.
 - Send: `to` is a node id, or empty for a broadcast on `channel`. `want_ack` defaults to true. Text is
   1-200 bytes (400 otherwise). The reply is the queued Message; its status then changes over SSE.
+- `reply_to` is the `id` of the message being answered. With `"reaction": true` the text is an emoji on
+  that message. Both are on a Message only when set. Reactions don't count as unread.
 - Mark read takes the key URL-encoded (`dm%3A!5b9e2213`) and sends an SSE `identity` event with the
   new `unread`.
 
@@ -370,7 +372,7 @@ is a Meshtastic routing error such as `NO_INTERFACE` or `MAX_RETRANSMIT`.
  "via_mqtt": false, "local": false, "favorite": false, "ignored": false, "muted": false,
  "position": {"lat": 55.95, "lon": -3.19, "alt": 120, "time": 1757900000000},
  "telemetry": {"battery": 87, "voltage": 4.05, "channel_util": 12.3, "air_util_tx": 1.2},
- "known_by": ["!a1c40e07"]}
+ "known_by": ["!a1c40e07"], "neighbors": [], "neighbors_at": null}
 ```
 
 - A node heard without a NodeInfo gets the firmware's placeholders (`"Meshtastic 77f6"`, `"77f6"`,
@@ -384,6 +386,8 @@ is a Meshtastic routing error such as `NO_INTERFACE` or `MAX_RETRANSMIT`.
 | --- | --- |
 | `POST /nodes/{node_id}/traceroute[?radio=<id>]` | `{"from"}` → 202 `{"status": "sent"}` |
 | `POST /nodes/{node_id}/request-nodeinfo[?radio=<id>]` | `{"from"}` → 202 `{"status": "sent"}` |
+| `POST /nodes/{node_id}/request-position[?radio=<id>]`, `request-telemetry` | `{"from"}` → 202 `{"status": "sent"}`. The answer, if any, arrives as a `node` event |
+| `GET /waypoints` | → `[{"id", "from", "name", "description", "icon", "lat", "lon", "expire", "time"}]`, times in ms, `expire` 0 = never |
 | `PUT /nodes/{node_id}/marks` | `{"favorite", "ignored", "muted"}`, any of them → the node |
 | `DELETE /nodes/{node_id}[?radio=<id>]` | → 204 |
 | `GET /nodes/cleanup` | → `{"settings": {"auto", "days", "no_name", "mqtt_only"}, "nodes": [Node]}`, the nodes a clean-up would remove now |
@@ -392,6 +396,9 @@ is a Meshtastic routing error such as `NO_INTERFACE` or `MAX_RETRANSMIT`.
 | `GET /nodes/{node_id}/sightings` | → `[{"radio_id", "radio_name", "last_heard", "snr", "rssi", "hops_away", "via_mqtt"}]` |
 
 - `from` is one of the radio's identities, or empty for its relay persona (400 otherwise).
+- Position and telemetry requests answer 429 more than once every 30 seconds per identity. Telemetry
+  answers 409 while the node's key isn't known. A node with no position to give doesn't answer.
+- `neighbors` lists the nodes a node says it hears, `[{"node_id", "snr"}]`, as of `neighbors_at`.
 - A traceroute answers 429 when it can't be sent: one per identity every 30 seconds, or
   `NO_INTERFACE` in monitor or off mode. The result arrives as an SSE `traceroute` event, or an event
   with `error` after 60 seconds without a reply.
@@ -447,6 +454,7 @@ radio. Each event is `event: <type>` and `data: <JSON>`.
 | `identity` | an identity changes (names, channels, unread, …) | Identity, or `{"node_id", "deleted": true}` |
 | `message` | a chat message arrives or its status changes | `{"identity": "!a1c40e07", "message": Message}` |
 | `node` | a node's details change | Node |
+| `waypoint` | a waypoint is shared, changed or deleted | the waypoint; reload `GET /waypoints` |
 | `traceroute` | a traceroute reply, or a timeout | `{"identity", "target", "route", "snr_towards", "route_back", "snr_back"}`, plus `"error": "no response within 60 s"` on a timeout |
 | `log` | a daemon log line (on every radio's stream) | `{"time", "level", "msg"}` |
 | `plugin` | a plugin changes (on every radio's stream) | Plugin, or `{"id", "deleted": true}` |

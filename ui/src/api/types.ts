@@ -179,6 +179,22 @@ export interface Message {
   rssi: number | null
   snr: number | null
   hops: number | null
+  /** The message this answers; with reaction, text is an emoji on it. */
+  reply_to?: number
+  reaction?: boolean
+}
+
+/** A place shared on a channel this site can read. */
+export interface Waypoint {
+  id: number
+  from: string
+  name: string
+  description: string
+  icon: string
+  lat: number
+  lon: number
+  expire: number
+  time: number
 }
 
 export interface MeshNode {
@@ -206,6 +222,9 @@ export interface MeshNode {
   telemetry: { battery: number; voltage: number; channel_util: number; air_util_tx: number } | null
   /** Proposed: local identities whose NodeDB holds this node. */
   known_by?: string[]
+  /** The nodes it says it hears directly, as of neighbors_at. */
+  neighbors?: { node_id: string; snr: number }[]
+  neighbors_at?: number | null
 }
 
 export interface CleanupSettings {

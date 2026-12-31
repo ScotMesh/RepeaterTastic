@@ -255,7 +255,7 @@ func (h *Host) peerKey(num uint32) []byte {
 	return e.PublicKey()
 }
 
-// sniffContent updates the shared node DB from NodeInfo, Position and Telemetry, once per packet.
+// sniffContent updates the shared node DB and waypoints from what nodes say about themselves, once per packet.
 func (h *Host) sniffContent(p *pb.MeshPacket, dec decodeResult, now time.Time) {
 	d := dec.data
 	switch d.Portnum {
@@ -272,7 +272,12 @@ func (h *Host) sniffContent(p *pb.MeshPacket, dec decodeResult, now time.Time) {
 		t := &pb.Telemetry{}
 		if proto.Unmarshal(d.Payload, t) == nil && t.GetDeviceMetrics() != nil {
 			h.DB.Update(p.From, func(e *NodeEntry) { e.Metrics = t.GetDeviceMetrics() })
+			h.Bus.Publish(Event{Type: "node", Data: wire.NodeID(p.From)})
 		}
+	case pb.PortNum_WAYPOINT_APP:
+		h.sniffWaypoint(p.From, d.Payload, now)
+	case pb.PortNum_NEIGHBORINFO_APP:
+		h.sniffNeighbors(p.From, d.Payload, now)
 	}
 }
 

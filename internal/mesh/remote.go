@@ -300,7 +300,7 @@ func (h *Host) storeIncomingText(id *Identity, p *pb.MeshPacket) {
 	d := p.GetDecoded()
 	m := &Message{ID: p.Id, From: wire.NodeID(p.From), To: wire.NodeID(p.To), Channel: int(p.Channel),
 		Text: string(d.Payload), Time: time.Now().UnixMilli(), Direction: "in", Status: "received", PKI: p.PkiEncrypted,
-		SNR: p.RxSnr, Hops: wire.HopsAway(p)}
+		SNR: p.RxSnr, Hops: wire.HopsAway(p), ReplyTo: d.ReplyId, Reaction: d.Emoji != 0 && d.ReplyId != 0}
 	if p.RxRssi != nil {
 		m.RSSI = *p.RxRssi
 	}

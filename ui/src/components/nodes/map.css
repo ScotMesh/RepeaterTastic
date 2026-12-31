@@ -36,3 +36,9 @@
   border: 2px solid var(--surface-solid);
   box-shadow: var(--shadow);
 }
+
+.rt-waypoint {
+  font-size: 20px;
+  line-height: 26px;
+  text-align: center;
+}

@@ -16,6 +16,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	pb "github.com/ScotMesh/RepeaterTastic/api/meshtastic"
 	"github.com/ScotMesh/RepeaterTastic/internal/config"
 	"github.com/ScotMesh/RepeaterTastic/internal/links/mqtt"
 	"github.com/ScotMesh/RepeaterTastic/internal/links/udp"
@@ -319,6 +320,9 @@ func (s *Server) routes() {
 	priv("GET /api/v1/nodes", s.listNodes)
 	priv("POST /api/v1/nodes/{id}/traceroute", s.traceroute)
 	priv("POST /api/v1/nodes/{id}/request-nodeinfo", s.requestNodeInfo)
+	priv("POST /api/v1/nodes/{id}/request-position", s.requestFrom(pb.PortNum_POSITION_APP))
+	priv("POST /api/v1/nodes/{id}/request-telemetry", s.requestFrom(pb.PortNum_TELEMETRY_APP))
+	priv("GET /api/v1/waypoints", s.listWaypoints)
 	priv("PUT /api/v1/nodes/{id}/marks", s.markNode)
 	priv("GET /api/v1/nodes/cleanup", s.getCleanup)
 	priv("PUT /api/v1/nodes/cleanup", s.putCleanup)

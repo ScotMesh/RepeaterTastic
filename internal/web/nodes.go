@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -91,6 +92,10 @@ func nodeJSON(e mesh.NodeEntry, knownBy []string) map[string]any {
 	n["position"] = nodePositionJSON(e.Position)
 	n["telemetry"] = nodeTelemetryJSON(e.Metrics)
 	n["known_by"] = knownBy
+	n["neighbors"], n["neighbors_at"] = neighborsJSON(e), nil
+	if !e.NeighborsAt.IsZero() {
+		n["neighbors_at"] = e.NeighborsAt.UnixMilli()
+	}
 	if e.Local {
 		n["known_by"] = []string{}
 	}
@@ -129,6 +134,33 @@ func nodeTelemetryJSON(m *pb.DeviceMetrics) any {
 	}
 	return map[string]any{"battery": m.GetBatteryLevel(), "voltage": m.GetVoltage(),
 		"channel_util": m.GetChannelUtilization(), "air_util_tx": m.GetAirUtilTx()}
+}
+
+// neighborsJSON is the nodes a node says it hears.
+func neighborsJSON(e mesh.NodeEntry) []map[string]any {
+	out := make([]map[string]any, 0, len(e.Neighbors))
+	for _, n := range e.Neighbors {
+		out = append(out, map[string]any{"node_id": wire.NodeID(n.Num), "snr": n.SNR})
+	}
+	return out
+}
+
+// listWaypoints is GET /waypoints: what any radio has heard, each as last heard.
+func (s *Server) listWaypoints(w http.ResponseWriter, _ *http.Request) {
+	byID := map[uint32]mesh.Waypoint{}
+	for _, rc := range s.radios {
+		for _, p := range rc.host.Waypoints.List(time.Now()) {
+			if old, ok := byID[p.ID]; !ok || p.Time > old.Time {
+				byID[p.ID] = p
+			}
+		}
+	}
+	out := make([]mesh.Waypoint, 0, len(byID))
+	for _, p := range byID {
+		out = append(out, p)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Time > out[j].Time })
+	writeJSON(w, http.StatusOK, out)
 }
 
 func (s *Server) localIDs(h *mesh.Host) []string {
@@ -186,8 +218,15 @@ func (s *Server) siteNodes(radios []*radioCtx, only ...uint32) []map[string]any 
 				m = &merged{e: e, heard: []string{}, known: []string{}}
 				byNum[e.Num] = m
 				order = append(order, e.Num)
-			} else if e.LastHeard.After(m.e.LastHeard) || (e.Local && !m.e.Local) {
-				m.e = e
+			} else {
+				near, at := m.e.Neighbors, m.e.NeighborsAt
+				if e.NeighborsAt.After(at) {
+					near, at = e.Neighbors, e.NeighborsAt
+				}
+				if e.LastHeard.After(m.e.LastHeard) || (e.Local && !m.e.Local) {
+					m.e = e
+				}
+				m.e.Neighbors, m.e.NeighborsAt = near, at
 			}
 			m.heard = append(m.heard, heardBy(e, rc.id)...)
 			m.known = append(m.known, known...)
@@ -248,6 +287,30 @@ func (s *Server) requestNodeInfo(w http.ResponseWriter, r *http.Request) {
 	}
 	s.hostFor(r).RequestNodeInfo(from, target)
 	writeJSON(w, http.StatusAccepted, map[string]string{"status": "sent"})
+}
+
+// requestFrom is POST /nodes/{id}/request-position and request-telemetry.
+func (s *Server) requestFrom(port pb.PortNum) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		from, target, ok := s.fromIdentity(w, r)
+		if !ok {
+			return
+		}
+		if err := s.hostFor(r).Request(from, target, port); err != nil {
+			var re *mesh.RoutingError
+			if errors.As(err, &re) && re.Reason == pb.Routing_RATE_LIMIT_EXCEEDED {
+				writeError(w, http.StatusTooManyRequests, "one request every 30 seconds from each identity: try again shortly")
+				return
+			}
+			if errors.Is(err, mesh.ErrNoKey) {
+				writeError(w, http.StatusConflict, err.Error())
+				return
+			}
+			writeError(w, http.StatusBadGateway, "not sent: "+err.Error())
+			return
+		}
+		writeJSON(w, http.StatusAccepted, map[string]string{"status": "sent"})
+	}
 }
 
 func (s *Server) deleteNode(w http.ResponseWriter, r *http.Request) {

@@ -1,6 +1,7 @@
 package mesh
 
 import (
+	"errors"
 	"time"
 
 	"google.golang.org/protobuf/proto"
@@ -57,6 +58,40 @@ func (h *Host) RequestNodeInfo(from *Identity, to uint32) {
 	if err := h.Send(from, p); err != nil {
 		h.log.Debug("nodeinfo not sent", "identity", from.NodeID(), "err", err)
 	}
+}
+
+// requestInterval is how often an identity may ask nodes for their position or telemetry.
+const requestInterval = 30 * time.Second
+
+// ErrNoKey is returned for a request that has to be encrypted to a node whose key isn't known.
+var ErrNoKey = errors.New("this node's key isn't known yet: request its NodeInfo first")
+
+// Request asks a node to send its position or its device telemetry now. The answer updates the
+// node list like any other.
+func (h *Host) Request(from *Identity, to uint32, port pb.PortNum) error {
+	var ask proto.Message
+	switch port {
+	case pb.PortNum_POSITION_APP:
+		ask = &pb.Position{}
+	case pb.PortNum_TELEMETRY_APP:
+		if h.peerKey(to) == nil {
+			return ErrNoKey // meshtasticd only sends this encrypted
+		}
+		ask = &pb.Telemetry{Variant: &pb.Telemetry_DeviceMetrics{DeviceMetrics: &pb.DeviceMetrics{}}}
+	default:
+		return errors.New("a node can only be asked for its position or telemetry")
+	}
+	now := time.Now()
+	from.mu.Lock()
+	if now.Sub(from.lastRequest) < requestInterval {
+		from.mu.Unlock()
+		return &RoutingError{pb.Routing_RATE_LIMIT_EXCEEDED}
+	}
+	from.lastRequest = now
+	from.mu.Unlock()
+	payload, _ := proto.Marshal(ask)
+	return h.Send(from, &pb.MeshPacket{To: to, PayloadVariant: &pb.MeshPacket_Decoded{
+		Decoded: &pb.Data{Portnum: port, Payload: payload, WantResponse: true}}})
 }
 
 // Traceroute starts a traceroute from an identity.

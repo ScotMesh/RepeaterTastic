@@ -162,6 +162,9 @@ type Message struct {
 	RSSI      int32   `json:"rssi,omitempty"`
 	SNR       float32 `json:"snr,omitempty"`
 	Hops      int     `json:"hops"`
+	// ReplyTo is the message this answers (0 = none). With Reaction, Text is an emoji on it.
+	ReplyTo  uint32 `json:"reply_to,omitempty"`
+	Reaction bool   `json:"reaction,omitempty"`
 }
 
 // Conversation key: "ch:<index>" or "dm:!nodeid".
@@ -317,6 +320,9 @@ func (s *MessageStore) Conversations(identity uint32, self string) []Conversatio
 	idx := map[string]*ConversationSummary{}
 	var order []string
 	for _, m := range s.per[identity] {
+		if m.Reaction {
+			continue // it isn't something new to read
+		}
 		k := m.Conversation(self)
 		c, ok := idx[k]
 		if !ok {

@@ -189,6 +189,14 @@ for (const i of state.identities) {
     telemetry: null, known_by: state.identities.map((x) => x.node_id),
   })
 }
+// Two nodes that send NeighborInfo.
+{
+  const placed = [...state.nodes.values()].filter((n) => !n.local && n.position && !n.via_mqtt)
+  for (const n of placed.slice(0, 2)) {
+    n.neighbors = placed.filter((x) => x !== n).slice(2, 6).map((x) => ({ node_id: x.node_id, snr: round(rnd(-10, 8), 1) }))
+    n.neighbors_at = now() - HOUR
+  }
+}
 // Two heard neighbours route through Calton/Arthur's Seat as next hop.
 {
   const calt = [...state.nodes.values()].find((n) => n.short_name === 'CALT')!
@@ -451,12 +459,12 @@ export function markRead(identity: string, key: string, emit: Emit) {
   emit('identity', ident)
 }
 
-export function sendMessage(identity: string, body: { to: string; channel: number; text: string; want_ack: boolean }, emit: Emit): Message {
+export function sendMessage(identity: string, body: { to: string; channel: number; text: string; want_ack: boolean; reply_to?: number; reaction?: boolean }, emit: Emit): Message {
   const ident = identityById(identity)!
   const dm = body.to !== BROADCAST
   const target = state.nodes.get(body.to)
   const m: Message = { id: (Math.random() * 0xffffffff) >>> 0, from: identity, to: body.to, channel: dm ? 0 : body.channel, text: body.text,
-    time: now(), direction: 'out', status: 'queued', error: '', pki: dm, rssi: null, snr: null, hops: null }
+    time: now(), direction: 'out', status: 'queued', error: '', pki: dm, rssi: null, snr: null, hops: null, reply_to: body.reply_to, reaction: body.reaction }
   addMessage(identity, m)
   const localTarget = target?.local
   setTimeout(() => {
