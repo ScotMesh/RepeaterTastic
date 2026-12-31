@@ -39,6 +39,9 @@ one is out, with the command to update.
   *Check daily*). RepeaterTastic never updates meshtasticd itself.
 - Tested on meshtasticd 2.8.4: an update keeps node numbers, channels, chats and sensors.
 - The Docker image can reach https sites again: the plugin store didn't load in it.
+**Fixed: nodes looked freshly heard after a restart.** meshtasticd resends the last position and telemetry
+of up to 200 nodes to whatever connects, and each counted as a new packet. Old nodes looked active in
+the list, the counts and the public feeds. They now keep the time they were really heard.
 
 ## v0.5.0 — 2026-09-24
 
