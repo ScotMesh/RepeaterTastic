@@ -29,6 +29,16 @@ one list for the whole site, so every radio and identity agrees.
 - **Ignore** stops everything a node sends: not received, relayed, passed to MQTT or shown to plugins.
   Packets still lists it, marked *ignored*. You can ignore a node by ID before hearing it.
 - Fixed: a star or ignore set in one identity's app was lost when another identity connected.
+**meshtasticd updates.** RepeaterTastic is no longer tied to one meshtasticd version. It runs on any
+from 2.8.0 on, new Docker installs take the newest, and Configuration → meshtasticd says when a newer
+one is out, with the command to update.
+
+- **Withdrawn versions are flagged.** Meshtastic has pulled 2.8.0 and two later builds: the top bar
+  now warns if you run one of them. If you installed before October, you probably do.
+- **It checks, you decide.** The release list is read from GitHub once a day (turn it off with
+  *Check daily*). RepeaterTastic never updates meshtasticd itself.
+- Tested on meshtasticd 2.8.4: an update keeps node numbers, channels, chats and sensors.
+- The Docker image can reach https sites again: the plugin store didn't load in it.
 
 ## v0.5.0 — 2026-09-24
 

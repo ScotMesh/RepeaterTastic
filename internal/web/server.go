@@ -55,6 +55,8 @@ type Options struct {
 	// Hosted reports the meshtasticd instances the daemon runs (nil = none).
 	// Hosting runs each radio's nodes on meshtasticd, by radio ID.
 	Hosting map[string]*nodes.Hosting
+	// Releases knows which meshtasticd versions are out (nil = never checked).
+	Releases *nodes.Releases
 	// Sensors holds the host's sensors (nil when the host has none: GET /sensors then reports
 	// enabled false and the rest answer 503).
 	Sensors *sensors.Registry
@@ -64,6 +66,13 @@ type Options struct {
 	// sources, and hosted nodes learn who publishes what. Nil applies the sources to the registry
 	// and nothing else.
 	SensorsChanged func(config.Sensors) error
+}
+
+// MeshtasticdUpdateCheck reports whether to look for meshtasticd updates, following the live config.
+func (s *Server) MeshtasticdUpdateCheck() bool {
+	s.cfgMu.Lock()
+	defer s.cfgMu.Unlock()
+	return !s.cfg.Hosted.SkipUpdateCheck
 }
 
 // HostedInstance is a meshtasticd the daemon runs, for Configuration → Nodes.
@@ -296,6 +305,7 @@ func (s *Server) routes() {
 	priv("DELETE /api/v1/radios/{id}", s.deleteRadio)
 	priv("GET /api/v1/hosted", s.getHosted)
 	priv("PUT /api/v1/hosted", s.putHosted)
+	priv("POST /api/v1/hosted/check-update", s.checkMeshtasticdUpdate)
 	priv("GET /api/v1/hosted/{name}/log", s.hostedLog)
 	priv("GET /api/v1/site", s.getSite)
 	priv("PUT /api/v1/site", s.putSite)

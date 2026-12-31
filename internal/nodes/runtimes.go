@@ -8,8 +8,9 @@ import (
 	"time"
 )
 
-// DefaultImage is the meshtasticd image offered when none is set.
-const DefaultImage = "meshtastic/meshtasticd:2.8.0.47db0e3-alpha-debian"
+// DefaultImage is the meshtasticd image offered when none is set: the newest alpha, which is where
+// 2.8 is published.
+const DefaultImage = "meshtastic/meshtasticd:alpha-debian"
 
 // InstalledRuntime is meshtasticd installed on this machine.
 type InstalledRuntime struct {

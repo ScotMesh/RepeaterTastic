@@ -12,7 +12,8 @@ identities run on meshtasticd a hop behind it.
 
 ## Status
 
-Needs meshtasticd 2.8.0 or newer (see [Configuration → `hosted`](configuration.md#hosted-meshtasticd)).
+Works with any meshtasticd from 2.8.0 on, tested up to 2.8.4; use the newest, as Meshtastic has
+withdrawn 2.8.0 (see [Configuration → `hosted`](configuration.md#hosted-meshtasticd)).
 There's no fallback: an identity whose meshtasticd can't be started stays off air, retrying with
 backoff, until it can. The top bar and `GET /api/v1/status` say why.
 
@@ -30,6 +31,11 @@ the site's radios:
 | `error` | red, "relay down" | A relay persona is down |
 
 ![The top bar with one of two nodes down](images/topbar-meshtasticd.png)
+
+The chip also turns amber, "withdrawn version", when Meshtastic has pulled the meshtasticd you run,
+and says "OK · update" when a newer one is out:
+
+![Configuration → meshtasticd on a withdrawn version, with the newest one and how to update](images/config-meshtasticd-update.png)
 
 Hovering the chip lists the problems; clicking it opens Configuration → meshtasticd, which shows the
 same, the installed/Docker choice, the API port base, and a table of every instance (radio, port,
@@ -76,7 +82,7 @@ Live tests against real meshtasticd containers:
 
 ```bash
 cd tests/interop
-UDP=0 MESHTASTICD_IMAGE=meshtastic/meshtasticd:2.8.0.47db0e3-alpha-debian ./run_meshtasticd.sh up 2
+UDP=0 MESHTASTICD_IMAGE=meshtastic/meshtasticd:alpha-debian ./run_meshtasticd.sh up 2
 cd ../.. && RT_TEST_MESHTASTICD=127.0.0.1:4410,127.0.0.1:4411 go test ./internal/mtclient -run Live -v
 ```
 

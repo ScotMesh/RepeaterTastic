@@ -110,7 +110,9 @@ func daemonRestartReasons(b, c *config.Config, noSite bool) []string {
 	if !reflect.DeepEqual(b.Plugins, c.Plugins) {
 		out = append(out, "plugins")
 	}
-	if b.Hosted != c.Hosted {
+	was, now := b.Hosted, c.Hosted
+	was.SkipUpdateCheck, now.SkipUpdateCheck = false, false // applies at once
+	if was != now {
 		out = append(out, "hosted meshtasticd")
 	}
 	return out

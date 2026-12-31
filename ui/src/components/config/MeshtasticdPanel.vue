@@ -8,11 +8,12 @@ import NodesHealthChip from '@/components/layout/NodesHealthChip.vue'
 import MeshtasticdLogDrawer from '@/components/config/MeshtasticdLogDrawer.vue'
 import { live, refreshStatus } from '@/store/live'
 import { toast, toastError } from '@/composables/toast'
+import MeshtasticdUpdate from '@/components/config/MeshtasticdUpdate.vue'
 
 const state = ref<HostedSettings | null>(null)
 const via = ref<'exec' | 'docker'>('exec')
 const binary = ref('')
-const image = ref('meshtastic/meshtasticd:2.8.0.47db0e3-alpha-debian')
+const image = ref('meshtastic/meshtasticd:alpha-debian')
 const portBase = ref(4500)
 const busy = ref(false)
 const runtimes = ref<Runtimes | null>(null)
@@ -73,6 +74,7 @@ async function save() {
       meshtasticd: via.value === 'exec' ? binary.value : '',
       docker_image: via.value === 'docker' ? image.value : '',
       port_base: portBase.value,
+      skip_update_check: state.value?.skip_update_check ?? false,
     })
     load(s)
     refreshStatus().catch(() => {})
@@ -102,6 +104,8 @@ async function save() {
         <li v-for="p in health.problems" :key="p">{{ p }}</li>
       </ul>
     </div>
+
+    <MeshtasticdUpdate v-if="health" :health="health" :settings="state" @saved="(s) => (state!.skip_update_check = s.skip_update_check)" />
 
     <div class="rounded-xl border border-line-soft px-4 py-3.5">
       <div class="text-[13px] font-medium">meshtasticd program</div>

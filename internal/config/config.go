@@ -119,8 +119,10 @@ type Hosted struct {
 	// Meshtasticd is the binary to run ("" = meshtasticd on PATH). It needs version 2.8 or newer.
 	Meshtasticd string `yaml:"meshtasticd,omitempty" json:"meshtasticd"`
 	// DockerImage runs the instances in Docker from this image instead (API published on
-	// 127.0.0.1 only), e.g. meshtastic/meshtasticd:2.8.0.47db0e3-alpha-debian.
+	// 127.0.0.1 only), e.g. meshtastic/meshtasticd:alpha-debian (the newest).
 	DockerImage string `yaml:"docker_image,omitempty" json:"docker_image"`
+	// SkipUpdateCheck stops the daily look at GitHub for newer or revoked meshtasticd releases.
+	SkipUpdateCheck bool `yaml:"skip_update_check,omitempty" json:"skip_update_check"`
 	// PortBase is the first client API port for hosted nodes (default 4500); radio n (0 = main)
 	// uses the block of 100 from PortBase + 100·n: its persona first, then its identities.
 	// meshtasticd listens on every interface when run directly.
@@ -745,7 +747,7 @@ func (c *Config) validateHosted() error {
 		return errors.New("hosted.meshtasticd must be a meshtasticd program (a path ending in /meshtasticd)")
 	}
 	if strings.ContainsAny(c.Hosted.DockerImage, " \t\n") || strings.HasPrefix(c.Hosted.DockerImage, "-") {
-		return errors.New("hosted.docker_image must be an image name such as meshtastic/meshtasticd:2.8.0.47db0e3-alpha-debian")
+		return errors.New("hosted.docker_image must be an image name such as meshtastic/meshtasticd:alpha-debian")
 	}
 	return nil
 }

@@ -653,6 +653,15 @@ export interface NodesHealth {
   problems: string[]
   version?: string
   launcher: string
+  /** What Meshtastic's releases say about the version running; absent when the check is off. */
+  update?: {
+    available: boolean
+    revoked: boolean
+    untested: boolean
+    latest?: { version: string; published: string; url: string; prerelease: boolean }
+    checked: number
+    error?: string
+  }
 }
 
 export interface HostedSettings {
@@ -660,6 +669,9 @@ export interface HostedSettings {
   docker_image: string
   port_base: number
   min_version: string
+  skip_update_check: boolean
+  default_image: string
+  in_container: boolean
   instances: HostedInstance[]
   restart_required: boolean
 }

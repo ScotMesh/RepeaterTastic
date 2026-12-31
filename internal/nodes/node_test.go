@@ -153,10 +153,9 @@ func TestHostedNodeLateStart(t *testing.T) {
 	// meshtasticd comes up: the placeholder is swapped for the real node, which is remembered.
 	fake.SetSilent(false)
 	r.n.client.Reconnect()
-	eventually(t, "swap", func() bool { return r.h.Relay() != nil && r.h.Relay().NodeNum == hostedNum })
-	if r.h.Identity(placeholder) != nil || r.n.Current().NodeNum != hostedNum {
-		t.Fatal("placeholder still in use")
-	}
+	eventually(t, "swap", func() bool {
+		return r.h.Relay() != nil && r.h.Relay().NodeNum == hostedNum && r.h.Identity(placeholder) == nil && r.n.Current().NodeNum == hostedNum
+	})
 	// Next start with meshtasticd slow again: the saved state stands in.
 	fake2 := mtclienttest.New(hostedNum)
 	fake2.SetSilent(true)
