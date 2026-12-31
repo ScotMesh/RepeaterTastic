@@ -238,6 +238,12 @@ async function handle(req: IncomingMessage, res: Res) {
     }
     return json(res, 200, l)
   }
+  if (path === '/waypoints') {
+    return json(res, 200, [
+      { id: 1, from: [...state.nodes.values()].find((n) => !n.local)!.node_id, name: 'Meet here', description: 'Saturday 11:00', icon: '☕', lat: 55.948, lon: -3.25, expire: 0, time: Date.now() },
+      { id: 2, from: [...state.nodes.values()].find((n) => !n.local)!.node_id, name: 'Good mast spot', description: '', icon: '', lat: 55.99, lon: -3.15, expire: 0, time: Date.now() },
+    ])
+  }
   if (path === '/nodes/cleanup') {
     if (method === 'PUT') Object.assign(cleanup, body)
     const old = Date.now() - cleanup.days * 86_400_000
@@ -259,7 +265,7 @@ async function handle(req: IncomingMessage, res: Res) {
     state.nodes.set(id, node)
     return json(res, 200, node)
   }
-  if ((m = path.match(/^\/nodes\/(![0-9a-f]{8})(?:\/(traceroute|request-nodeinfo))?$/))) {
+  if ((m = path.match(/^\/nodes\/(![0-9a-f]{8})(?:\/(traceroute|request-nodeinfo|request-position|request-telemetry))?$/))) {
     const [, id, action] = m
     const node = state.nodes.get(id!)
     if (!node) return fail(res, 404, `unknown node ${id}`)
@@ -271,6 +277,7 @@ async function handle(req: IncomingMessage, res: Res) {
     const from = String(body.from ?? '')
     if (!identityById(from)) return fail(res, 400, 'from must be a local identity')
     if (action === 'traceroute') { traceroute(from, id!, emit); return json(res, 202, {}) }
+    if (action === 'request-position' || action === 'request-telemetry') return json(res, 202, {})
     if (action === 'request-nodeinfo') {
       log('info', `nodeinfo: ${from} requested NodeInfo from ${node.short_name}`, emit)
       setTimeout(() => { node.last_heard = Date.now(); emit('node', node) }, 3000)
@@ -324,7 +331,7 @@ async function handle(req: IncomingMessage, res: Res) {
       if (!text.trim()) return fail(res, 400, 'text is required')
       if (Buffer.byteLength(text) > 200) return fail(res, 400, 'text is longer than 200 bytes')
       if (!ident.enabled) return fail(res, 409, `${ident.long_name} is disabled`)
-      return json(res, 202, sendMessage(id, { to: String(body.to ?? '!ffffffff'), channel: Number(body.channel ?? 0), text, want_ack: body.want_ack !== false }, emit))
+      return json(res, 202, sendMessage(id, { to: String(body.to ?? '!ffffffff'), channel: Number(body.channel ?? 0), text, want_ack: body.want_ack !== false, reply_to: body.reply_to as number | undefined, reaction: !!body.reaction }, emit))
     }
     if (sub === '/channels/url' && method === 'GET') {
       const names = ident.channels.filter((c) => c.role !== 'DISABLED').map((c) => c.display_name).join(',')

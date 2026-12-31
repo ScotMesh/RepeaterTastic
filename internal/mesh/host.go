@@ -131,9 +131,10 @@ func (h *Host) Transmits() bool {
 
 // State files in the host's state dir.
 const (
-	nodeDBFile   = "nodedb.json"
-	messagesFile = "messages.json"
-	airtimeFile  = "airtime.json"
+	nodeDBFile    = "nodedb.json"
+	messagesFile  = "messages.json"
+	waypointsFile = "waypoints.json"
+	airtimeFile   = "airtime.json"
 )
 
 const (
@@ -255,13 +256,14 @@ type Host struct {
 	chanMu    sync.Mutex
 	chanCache map[uint8][]*chanGroup
 
-	DB       *NodeDB
-	Air      *Airtime
-	Bus      *Bus
-	Packets  *PacketLog
-	Messages *MessageStore
-	Counters Counters
-	marks    *Marks // shared by the site
+	DB        *NodeDB
+	Air       *Airtime
+	Bus       *Bus
+	Packets   *PacketLog
+	Messages  *MessageStore
+	Waypoints *Waypoints
+	Counters  Counters
+	marks     *Marks // shared by the site
 
 	hist *History
 	txq  *TxQueue
@@ -319,6 +321,7 @@ func NewHost(cfg Config, r radio.Radio, log *slog.Logger) (*Host, error) {
 		Bus:       NewBus(),
 		Packets:   NewPacketLog(5000),
 		Messages:  NewMessageStore(1000),
+		Waypoints: &Waypoints{},
 		hist:      NewHistory(4096, 30*time.Minute),
 		txq:       NewTxQueue(64),
 		started:   time.Now(),
@@ -574,6 +577,9 @@ func (h *Host) Run(ctx context.Context) error {
 		if err := h.DB.Load(filepath.Join(h.stateDir, nodeDBFile)); err != nil {
 			h.log.Warn("node DB not loaded", "err", err)
 		}
+		if err := h.Waypoints.Load(filepath.Join(h.stateDir, waypointsFile)); err != nil {
+			h.log.Warn("loading waypoints", "err", err)
+		}
 		if err := h.Messages.Load(filepath.Join(h.stateDir, messagesFile)); err != nil {
 			h.log.Warn("messages not loaded", "err", err)
 		}
@@ -594,6 +600,7 @@ func (h *Host) Run(ctx context.Context) error {
 	if h.stateDir != "" {
 		_ = h.DB.Save(filepath.Join(h.stateDir, nodeDBFile))
 		_ = h.Messages.Save(filepath.Join(h.stateDir, messagesFile))
+		_ = h.Waypoints.Save(filepath.Join(h.stateDir, waypointsFile))
 		_ = h.Air.SaveTo(filepath.Join(h.stateDir, airtimeFile), time.Now())
 	}
 	return ctx.Err()
@@ -688,6 +695,9 @@ func (h *Host) saveState() {
 	}
 	if err := h.Messages.Save(filepath.Join(h.stateDir, messagesFile)); err != nil {
 		h.log.Warn("saving messages", "err", err)
+	}
+	if err := h.Waypoints.Save(filepath.Join(h.stateDir, waypointsFile)); err != nil {
+		h.log.Warn("saving waypoints", "err", err)
 	}
 	// So a reboot costs the charts minutes of history rather than a day of it.
 	if err := h.Air.SaveTo(filepath.Join(h.stateDir, airtimeFile), time.Now()); err != nil {

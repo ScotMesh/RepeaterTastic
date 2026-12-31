@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, ref } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref } from 'vue'
 import { ArrowDown, ArrowUp, Ban, BellOff, Lock, Search, Star, Trash } from '@lucide/vue'
-import type { MeshNode } from '@/api/types'
-import { live, radioName } from '@/store/live'
+import { api } from '@/api/client'
+import type { MeshNode, Waypoint } from '@/api/types'
+import { live, on, radioName } from '@/store/live'
 import NodeAvatar from '@/components/ui/NodeAvatar.vue'
 import NodeDrawer from '@/components/nodes/NodeDrawer.vue'
 import IgnoreNodeModal from '@/components/nodes/IgnoreNodeModal.vue'
@@ -43,6 +44,19 @@ const scope = ref<'all' | 'active' | 'starred' | 'local' | 'key' | 'ignored'>('a
 const radioFilter = ref('all')
 const ignoring = ref(false)
 const cleaning = ref(false)
+const waypoints = ref<Waypoint[]>([])
+async function loadWaypoints() {
+  try {
+    waypoints.value = await api.get<Waypoint[]>('/waypoints')
+  } catch {
+    /* the map works without them */
+  }
+}
+onMounted(loadWaypoints)
+const offWaypoint = on('waypoint', loadWaypoints)
+onBeforeUnmount(() => offWaypoint())
+const showLinks = ref(true)
+const hasLinks = computed(() => filtered.value.some((n) => n.neighbors?.length))
 const severalRadios = computed(() => live.radios.length > 1)
 /** The radios that heard this node; own identities (empty heard_by) show their own radio. */
 function nodeRadios(n: MeshNode): string[] {
@@ -234,7 +248,7 @@ const cols = computed<{ key: SortKey; label: string; cls?: string }[]>(() => [
       </section>
 
       <section v-if="view !== 'list'" :class="['card relative overflow-hidden', view === 'split' ? 'h-[420px] lg:h-[calc(100dvh-14rem)] lg:min-h-[520px]' : 'h-[calc(100dvh-14rem)] min-h-[420px]']">
-        <NodeMap :nodes="filtered" :selected="selected" @select="selected = $event" />
+        <NodeMap :nodes="filtered" :selected="selected" :waypoints="waypoints" :links="showLinks" @select="selected = $event" />
         <div class="pointer-events-none absolute bottom-2 left-2 z-[500] rounded-lg border border-line bg-surface-solid/90 px-2.5 py-1.5 text-2xs text-ink-2 backdrop-blur">
           <div class="mb-1 font-medium text-ink">{{ counts.positioned }} with position</div>
           <div class="flex flex-wrap gap-x-3 gap-y-0.5">
@@ -244,6 +258,7 @@ const cols = computed<{ key: SortKey; label: string; cls?: string }[]>(() => [
             <span class="inline-flex items-center gap-1"><span class="dot bg-s4" />2 hops</span>
             <span class="inline-flex items-center gap-1"><span class="dot bg-s5" />3+</span>
           </div>
+          <label v-if="hasLinks" class="pointer-events-auto mt-1 flex items-center gap-1.5"><input v-model="showLinks" type="checkbox" class="accent-[var(--brand)]" />Neighbour links</label>
         </div>
       </section>
     </div>

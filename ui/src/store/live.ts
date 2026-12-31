@@ -70,6 +70,8 @@ const listeners = {
   packet: new Set<Handler<Packet>>(),
   message: new Set<Handler<{ identity: string; message: Message }>>(),
   traceroute: new Set<Handler<TracerouteEvent>>(),
+  /** A waypoint was shared, changed or deleted. */
+  waypoint: new Set<Handler<void>>(),
   log: new Set<Handler<LogLine>>(),
   plugin: new Set<Handler<Plugin>>(),
   /** A sensor read, failed or was edited (or `deleted`). */
@@ -210,6 +212,7 @@ export function connect() {
     const m = parse<{ identity: string; message: Message }>(e as MessageEvent)
     if (m) listeners.message.forEach((fn) => fn(m))
   })
+  es.addEventListener('waypoint', () => listeners.waypoint.forEach((fn) => fn()))
   es.addEventListener('traceroute', (e) => {
     const t = parse<TracerouteEvent>(e as MessageEvent)
     if (t) listeners.traceroute.forEach((fn) => fn(t))

@@ -7,6 +7,12 @@ The version is whatever `git describe` says, so a build between releases calls i
 
 ## Unreleased
 
+**Replies, reactions and more from each node.**
+
+- Chat shows and sends replies and emoji reactions, as the Meshtastic apps do.
+- A node's drawer can ask it for its position or telemetry, once every 30 seconds per identity.
+- The map shows shared waypoints, and lines between nodes that report their neighbours.
+
 **Clean up old nodes.** *Clean up* on Nodes & map removes nodes not heard for a while (7 days unless you
 change it), and optionally those without a name or heard only over MQTT. It lists them first, and can
 run every day.

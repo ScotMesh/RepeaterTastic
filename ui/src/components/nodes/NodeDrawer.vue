@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { Ban, BatteryMedium, BellOff, CircleAlert, IdCard, Lock, MapPin, MessagesSquare, Route as RouteIcon, Star, Trash } from '@lucide/vue'
+import { Ban, Activity, BatteryMedium, BellOff, CircleAlert, IdCard, Lock, MapPin, MessagesSquare, Route as RouteIcon, Star, Trash } from '@lucide/vue'
 import { api, enc } from '@/api/client'
 import type { TracerouteEvent } from '@/api/types'
 import Drawer from '@/components/ui/Drawer.vue'
@@ -99,6 +99,20 @@ async function mark(m: Marks) {
   marking.value = true
   await setMarks(node.value.node_id, m)
   marking.value = false
+}
+
+const asking = ref('')
+async function ask(what: 'position' | 'telemetry') {
+  if (!node.value || !from.value) return
+  asking.value = what
+  try {
+    await api.post(`/nodes/${enc(node.value.node_id)}/request-${what}`, { from: from.value })
+    toast(`Asked ${node.value.short_name} for its ${what}`)
+  } catch (e) {
+    toastError(e)
+  } finally {
+    asking.value = ''
+  }
 }
 
 async function forget() {
@@ -230,6 +244,12 @@ const nextHop = computed(() => (node.value?.next_hop ? nodeByLastByte(node.value
           <dt>Channel util</dt>
           <dd class="tabular-nums">{{ node.telemetry.channel_util.toFixed(1) }}% · air TX {{ node.telemetry.air_util_tx.toFixed(2) }}%</dd>
         </template>
+        <template v-if="node.neighbors?.length">
+          <dt>Hears</dt>
+          <dd class="flex flex-wrap gap-1" :title="`Reported ${relTime(node.neighbors_at ?? 0, now)}`">
+            <span v-for="x in node.neighbors" :key="x.node_id" class="chip bg-sunken text-ink-2">{{ nodeLabel(x.node_id).short }} <span class="tabular-nums text-ink-3">{{ x.snr.toFixed(1) }}</span></span>
+          </dd>
+        </template>
         <template v-if="node.known_by?.length">
           <dt>Known by</dt>
           <dd class="flex flex-wrap gap-1">
@@ -249,6 +269,8 @@ const nextHop = computed(() => (node.value?.next_hop ? nodeByLastByte(node.value
         <div class="mt-3 flex flex-wrap gap-2">
           <button type="button" class="btn btn-sm" :disabled="pending || !from" @click="traceroute"><Spinner v-if="pending" /><RouteIcon v-else class="size-3.5" />Traceroute</button>
           <button type="button" class="btn btn-sm" :disabled="nodeinfoBusy || !from" @click="requestNodeinfo"><Spinner v-if="nodeinfoBusy" /><IdCard v-else class="size-3.5" />Request NodeInfo</button>
+          <button type="button" class="btn btn-sm" :disabled="!!asking || !from" @click="ask('position')"><MapPin class="size-3.5" />Request position</button>
+          <button type="button" class="btn btn-sm" :disabled="!!asking || !from || !node.has_public_key" :title="node.has_public_key ? undefined : 'Request its NodeInfo first: this needs its key'" @click="ask('telemetry')"><Activity class="size-3.5" />Request telemetry</button>
           <button type="button" class="btn btn-sm" @click="dm"><MessagesSquare class="size-3.5" />Message</button>
           <button type="button" class="btn btn-sm btn-ghost ml-auto hover:!text-bad" :disabled="node.ignored" :title="node.ignored ? 'Allow the node first' : undefined" @click="forget"><Trash class="size-3.5" />Forget</button>
         </div>

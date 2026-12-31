@@ -43,7 +43,8 @@ func (h *Host) Send(from *Identity, p *pb.MeshPacket) error {
 	}
 	if d.Portnum == pb.PortNum_TEXT_MESSAGE_APP {
 		m := &Message{ID: p.Id, From: from.NodeID(), To: wire.NodeID(p.To), Channel: int(p.Channel), Text: string(d.Payload),
-			Time: time.Now().UnixMilli(), Direction: "out", Status: "queued", PKI: p.To != wire.Broadcast}
+			Time: time.Now().UnixMilli(), Direction: "out", Status: "queued", PKI: p.To != wire.Broadcast,
+			ReplyTo: d.ReplyId, Reaction: d.Emoji != 0 && d.ReplyId != 0}
 		h.Messages.Add(from.NodeNum, m)
 		h.publishMessage(from, *m)
 	}
@@ -80,14 +81,25 @@ func (h *Host) publishMessage(id *Identity, m Message) {
 
 // SendText is a convenience for the web UI.
 func (h *Host) SendText(from *Identity, to uint32, channel int, text string, wantAck bool) (uint32, error) {
+	return h.SendReply(from, to, channel, text, wantAck, 0, false)
+}
+
+// SendReply sends a text that answers message replyTo (0 = none), or an emoji reaction to it.
+func (h *Host) SendReply(from *Identity, to uint32, channel int, text string, wantAck bool, replyTo uint32, reaction bool) (uint32, error) {
 	if len(text) == 0 {
 		return 0, errors.New("empty message")
 	}
 	if len(text) > 200 {
 		return 0, fmt.Errorf("message is %d bytes; the limit is 200", len(text))
 	}
-	p := &pb.MeshPacket{To: to, Channel: uint32(channel), WantAck: wantAck,
-		PayloadVariant: &pb.MeshPacket_Decoded{Decoded: &pb.Data{Portnum: pb.PortNum_TEXT_MESSAGE_APP, Payload: []byte(text)}}}
+	d := &pb.Data{Portnum: pb.PortNum_TEXT_MESSAGE_APP, Payload: []byte(text), ReplyId: replyTo}
+	if reaction {
+		if replyTo == 0 {
+			return 0, errors.New("a reaction needs a message to react to")
+		}
+		d.Emoji = 1
+	}
+	p := &pb.MeshPacket{To: to, Channel: uint32(channel), WantAck: wantAck, PayloadVariant: &pb.MeshPacket_Decoded{Decoded: d}}
 	err := h.Send(from, p)
 	return p.Id, err
 }

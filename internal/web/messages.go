@@ -97,10 +97,12 @@ func (s *Server) sendMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		To      string `json:"to"`
-		Channel int    `json:"channel"`
-		Text    string `json:"text"`
-		WantAck *bool  `json:"want_ack"`
+		To       string `json:"to"`
+		Channel  int    `json:"channel"`
+		Text     string `json:"text"`
+		WantAck  *bool  `json:"want_ack"`
+		ReplyTo  uint32 `json:"reply_to"`
+		Reaction bool   `json:"reaction"`
 	}
 	if !readJSON(w, r, &req) {
 		return
@@ -118,7 +120,7 @@ func (s *Server) sendMessage(w http.ResponseWriter, r *http.Request) {
 	if req.WantAck != nil {
 		wantAck = *req.WantAck
 	}
-	pid, err := s.hostFor(r).SendText(id, to, req.Channel, req.Text, wantAck)
+	pid, err := s.hostFor(r).SendReply(id, to, req.Channel, req.Text, wantAck, req.ReplyTo, req.Reaction)
 	if err != nil && pid == 0 {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return

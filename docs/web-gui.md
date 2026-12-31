@@ -37,7 +37,7 @@ many open tabs don't use up the browser's connections to the host, and catches u
 | **Identities** | Create, import, edit, move and delete identities. Each shows its app port, connected apps, airtime and channels. The relay persona is created for you and can't be deleted |
 | **Chat** | Channel conversations and DMs for any identity, the relay persona included (**Speaking as**), with delivery ticks |
 | **Channels** | Every identity's eight channel slots: add, edit and remove channels, or add one to several identities at once |
-| **Nodes & map** | Nodes heard, with signal, hops and position on a map. A node's drawer sends a traceroute, NodeInfo request or message from the identity picked in **Send from**, and [stars, mutes or ignores](#star-mute-and-ignore) it |
+| **Nodes & map** | Nodes heard, with signal, hops and position on a map. A node's drawer sends a traceroute, a message, or a request for NodeInfo, position or telemetry from the identity picked in **Send from**, and [stars, mutes or ignores](#star-mute-and-ignore) it |
 | **Packets** | Live packet log with decoded summaries |
 | **Statistics** | Airtime per identity, traffic and RF history |
 | **Links** | UDP multicast and each MQTT connection's state and counters |
@@ -147,3 +147,19 @@ nodes you want to keep in touch with. Chats are kept.
 
 *Clean up every day* does the same once a day. It is off to begin with, and leaves alone contacts you
 added that have never been heard.
+
+## Replies and reactions
+
+Under any message in **Chat**, press the arrow to reply or the face to react. The Meshtastic apps show
+both the same way. A reaction is a transmission like any other message.
+
+![A reply and a reaction in Chat](images/chat-replies.png)
+
+## Waypoints and neighbour links
+
+The map shows waypoints people share on your channels until they expire. Click one for its description.
+
+If a node reports its neighbours, lines join it to the nodes it hears, and its drawer lists them under
+**Hears**. Few nodes do: the Neighbor Info module is off by default and doesn't send on the public
+default channel. Lines go after 48 hours without a new report;
+untick *Neighbour links* to hide them.

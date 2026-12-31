@@ -58,6 +58,7 @@ type Identity struct {
 	backlog        []*pb.FromRadio
 	lastNodeInfoTx time.Time
 	lastTraceroute time.Time
+	lastRequest    time.Time
 }
 
 // NewIdentity creates an identity from a private key (nil generates one).

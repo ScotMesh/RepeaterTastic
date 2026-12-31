@@ -2,7 +2,7 @@
 // Browser chat for any identity: channel conversations and PKI DMs, live over SSE.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ArrowLeft, Check, CheckCheck, CircleAlert, Clock3, Hash, Lock, MessageCirclePlus, Search, Send } from '@lucide/vue'
+import { ArrowLeft, Check, CheckCheck, CircleAlert, Clock3, Hash, Lock, MessageCirclePlus, Reply, Search, Send, SmilePlus, X } from '@lucide/vue'
 import { api, enc, qs } from '@/api/client'
 import type { Channel, Conversation, Identity, MeshNode, Message } from '@/api/types'
 import { live, nodeLabel, on, radioName } from '@/store/live'
@@ -198,6 +198,49 @@ const current = computed(() => {
   }
 })
 
+/** The six quick reactions, as in the Meshtastic apps' first row. */
+const EMOJI = ['👍', '❤️', '😂', '👋', '❗', '❓']
+const replyTo = ref<Message | null>(null)
+const reactingTo = ref<number | null>(null)
+watch([identityId, convKey], () => {
+  replyTo.value = null
+  reactingTo.value = null
+})
+const byId = computed(() => new Map(messages.value.filter((m) => !m.reaction).map((m) => [m.id, m])))
+/** Reactions by the message they are on, one entry per emoji. */
+const reactions = computed(() => {
+  const out = new Map<number, Map<string, string[]>>()
+  for (const m of messages.value) {
+    if (!m.reaction || !m.reply_to || !byId.value.has(m.reply_to)) continue
+    const on = out.get(m.reply_to) ?? out.set(m.reply_to, new Map()).get(m.reply_to)!
+    const who = on.get(m.text) ?? on.set(m.text, []).get(m.text)!
+    if (!who.includes(m.from)) who.push(m.from)
+  }
+  return out
+})
+function whoLabel(id: string) {
+  return id === identityId.value ? 'You' : nodeLabel(id).long
+}
+function quote(m: Message) {
+  return byId.value.get(m.reply_to ?? 0)
+}
+function startReply(m: Message) {
+  replyTo.value = m
+  nextTick(() => composer.value?.focus())
+}
+async function react(m: Message, emoji: string) {
+  reactingTo.value = null
+  if (!current.value) return
+  try {
+    const r = await api.post<Message>(`/identities/${enc(identityId.value)}/messages`, {
+      to: current.value.to, channel: current.value.channel, text: emoji, want_ack: true, reply_to: m.id, reaction: true,
+    })
+    if (!messages.value.some((x) => x.id === r.id && x.direction === 'out')) messages.value.push(r)
+  } catch (e) {
+    toastError(e)
+  }
+}
+
 type Row = { type: 'day'; label: string; key: string } | { type: 'msg'; m: Message; first: boolean; key: string }
 const rows = computed<Row[]>(() => {
   const out: Row[] = []
@@ -205,6 +248,7 @@ const rows = computed<Row[]>(() => {
   let lastFrom = ''
   let lastTime = 0
   for (const m of messages.value) {
+    if (m.reaction && byId.value.has(m.reply_to ?? 0)) continue // shown on its message
     const d = new Date(m.time).toDateString()
     if (d !== lastDay) {
       out.push({ type: 'day', label: dayLabel(m.time), key: `d${d}` })
@@ -225,11 +269,12 @@ const canSend = computed(() => !!text.value.trim() && bytes.value <= 200 && !sen
 async function send() {
   if (!canSend.value || !current.value) return
   sending.value = true
-  const body = { to: current.value.to, channel: current.value.channel, text: text.value.trim(), want_ack: true }
+  const body = { to: current.value.to, channel: current.value.channel, text: text.value.trim(), want_ack: true, reply_to: replyTo.value?.id }
   try {
     const m = await api.post<Message>(`/identities/${enc(identityId.value)}/messages`, body)
     if (!messages.value.some((x) => x.id === m.id && x.direction === 'out')) messages.value.push(m)
     text.value = ''
+    replyTo.value = null
     scrollToEnd()
   } catch (e) {
     toastError(e)
@@ -366,7 +411,18 @@ const convIcon = (c: Conversation) => (c.key.startsWith('ch:') ? 'channel' : 'dm
                         : 'rounded-bl-md border border-line-soft bg-raised text-ink',
                     ]"
                   >
-                    {{ r.m.text }}
+                    <span v-if="r.m.reply_to && !r.m.reaction" class="mb-1 block border-l-2 border-current pl-2 text-xs opacity-75">
+                      <template v-if="quote(r.m)"><span class="font-medium">{{ whoLabel(quote(r.m)!.from) }}</span> <span class="line-clamp-2">{{ quote(r.m)!.text }}</span></template>
+                      <template v-else>An earlier message</template>
+                    </span>{{ r.m.text }}
+                  </div>
+                  <div v-if="reactions.get(r.m.id)" class="z-[1] -mt-1.5 flex flex-wrap gap-1 px-2">
+                    <span
+                      v-for="[emoji, who] in reactions.get(r.m.id)"
+                      :key="emoji"
+                      class="rounded-full border border-line bg-surface-solid px-1.5 text-xs leading-5"
+                      :title="who.map(whoLabel).join(', ')"
+                    >{{ emoji }}<span v-if="who.length > 1" class="ml-1 tabular-nums text-ink-3">{{ who.length }}</span></span>
                   </div>
                   <div class="mt-0.5 flex items-center gap-1.5 px-1 text-2xs tabular-nums text-ink-3">
                     <Lock v-if="r.m.pki" class="size-2.5" />
@@ -381,6 +437,13 @@ const convIcon = (c: Conversation) => (c.key.startsWith('ch:') ? 'channel' : 'dm
                       <span v-else-if="r.m.status === 'failed'" class="inline-flex items-center gap-1 text-bad"><CircleAlert class="size-3" />{{ sendError(r.m.error) }}</span>
                       <span class="max-sm:hidden">{{ r.m.status === 'acked' ? (current.kind === 'dm' ? 'delivered' : 'heard relayed') : r.m.status === 'failed' ? '' : r.m.status }}</span>
                     </template>
+                    <template v-if="identity?.enabled && !r.m.reaction">
+                      <button type="button" class="-my-1 p-1 hover:text-ink" aria-label="Reply" title="Reply" @click="startReply(r.m)"><Reply class="size-3.5" /></button>
+                      <button type="button" class="-my-1 p-1 hover:text-ink" aria-label="React" title="React" :aria-expanded="reactingTo === r.m.id" @click="reactingTo = reactingTo === r.m.id ? null : r.m.id"><SmilePlus class="size-3.5" /></button>
+                    </template>
+                  </div>
+                  <div v-if="reactingTo === r.m.id" class="mt-1 flex gap-1 rounded-full border border-line bg-surface-solid px-1.5 py-1 shadow-sm">
+                    <button v-for="e in EMOJI" :key="e" type="button" class="size-8 rounded-full text-base hover:bg-sunken" :aria-label="`React ${e}`" @click="react(r.m, e)">{{ e }}</button>
                   </div>
                 </div>
               </div>
@@ -390,6 +453,11 @@ const convIcon = (c: Conversation) => (c.key.startsWith('ch:') ? 'channel' : 'dm
           <form class="border-t border-line-soft p-2.5 sm:p-3" @submit.prevent="send">
             <div v-if="identity && !identity.enabled" class="mb-2 rounded-lg bg-warn/10 px-3 py-1.5 text-xs text-warn">
               {{ identity.long_name }} is disabled. Enable it on the Identities page to send.
+            </div>
+            <div v-if="replyTo" class="mb-2 flex items-center gap-2 rounded-lg bg-sunken px-3 py-1.5 text-xs">
+              <Reply class="size-3.5 shrink-0 text-ink-3" />
+              <span class="min-w-0 flex-1 truncate"><span class="font-medium">{{ whoLabel(replyTo.from) }}</span> <span class="text-ink-3">{{ replyTo.text }}</span></span>
+              <button type="button" class="p-1 text-ink-3 hover:text-ink" aria-label="Cancel reply" @click="replyTo = null"><X class="size-3.5" /></button>
             </div>
             <div class="flex items-end gap-2">
               <div class="relative min-w-0 flex-1">
