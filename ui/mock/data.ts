@@ -167,7 +167,7 @@ for (const [long, short, lat, lon, hw, role] of SEEDS) {
   const dist = lat != null && lon != null ? km(HOME.lat, HOME.lon, lat, lon) : rnd(5, 40)
   const mqtt = short === 'GLWE'
   const hops = mqtt ? null : dist < 5 ? 0 : dist < 18 ? 1 : dist < 45 ? 2 : 3
-  const heardAgo = chance(0.8) ? rnd(0.5, 150) * 60_000 : rnd(3, 40) * HOUR
+  const heardAgo = chance(0.8) ? rnd(0.5, 150) * 60_000 : chance(0.5) ? rnd(3, 40) * HOUR : rnd(5, 60) * 24 * HOUR
   const node: MeshNode = {
     node_id: hex8(num), node_num: num, long_name: long, short_name: short, hw_model: hw, role,
     has_public_key: chance(0.85), last_heard: Math.round(now() - heardAgo),

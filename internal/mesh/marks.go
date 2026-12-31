@@ -30,16 +30,19 @@ type Marks struct {
 	path     string // "" = memory only
 	nodes    map[uint32]Mark
 	imported map[uint32]bool // identities whose node's own marks have been taken over
+	// forgotten holds when nodes were removed, so a meshtasticd still listing one can't bring it back.
+	forgotten map[uint32]int64
 }
 
 type marksFile struct {
-	Nodes    map[string]Mark `json:"nodes"`
-	Imported []string        `json:"imported"`
+	Nodes     map[string]Mark  `json:"nodes"`
+	Imported  []string         `json:"imported"`
+	Forgotten map[string]int64 `json:"forgotten,omitempty"`
 }
 
 // NewMarks is an empty list kept in memory.
 func NewMarks() *Marks {
-	return &Marks{nodes: map[uint32]Mark{}, imported: map[uint32]bool{}}
+	return &Marks{nodes: map[uint32]Mark{}, imported: map[uint32]bool{}, forgotten: map[uint32]int64{}}
 }
 
 // LoadMarks reads the list saved at path, which later changes are written to.
@@ -66,6 +69,11 @@ func LoadMarks(path string) (*Marks, error) {
 	for _, id := range f.Imported {
 		if num, err := wire.ParseNodeID(id); err == nil {
 			m.imported[num] = true
+		}
+	}
+	for id, at := range f.Forgotten {
+		if num, err := wire.ParseNodeID(id); err == nil {
+			m.forgotten[num] = at
 		}
 	}
 	return m, nil
@@ -155,7 +163,10 @@ func (m *Marks) save() error {
 	if m.path == "" {
 		return nil
 	}
-	f := marksFile{Nodes: make(map[string]Mark, len(m.nodes)), Imported: []string{}}
+	f := marksFile{Nodes: make(map[string]Mark, len(m.nodes)), Imported: []string{}, Forgotten: make(map[string]int64, len(m.forgotten))}
+	for num, at := range m.forgotten {
+		f.Forgotten[wire.NodeID(num)] = at
+	}
 	for num, k := range m.nodes {
 		f.Nodes[wire.NodeID(num)] = k
 	}
@@ -205,10 +216,7 @@ func (h *Host) SetMark(num uint32, c MarkChange) (Mark, error) {
 		h.DB.Update(num, func(*NodeEntry) {}) // so a node not heard yet is listed too
 	}
 	for _, o := range h.siteHosts() {
-		o.cfgMu.RLock()
-		all := append([]ConfigApplier(nil), o.appliers...)
-		o.cfgMu.RUnlock()
-		for _, a := range all {
+		for _, a := range o.configAppliers() {
 			if ma, ok := a.(MarkApplier); ok {
 				ma.MarkChanged(num)
 			}

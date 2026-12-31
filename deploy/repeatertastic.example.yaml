@@ -152,6 +152,14 @@ plugins:
 #           identities: [all]
 #           fields: [voltage, current]
 
+# Old nodes. Clean up on Nodes & map shows which nodes these settings pick before removing any.
+# Starred, ignored and own nodes, and the relay's favorites, always stay.
+# cleanup:
+#     auto: false       # remove them once a day
+#     days: 7           # not heard for this long
+#     no_name: false    # and any node without a name
+#     mqtt_only: false  # and any node heard only over MQTT
+
 # Features still being proven; all off by default.
 # experimental:
 #   multi_radio_identities: false   # identities on several radios: each channel slot on one radio (docs/radios.md)

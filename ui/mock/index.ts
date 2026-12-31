@@ -238,6 +238,16 @@ async function handle(req: IncomingMessage, res: Res) {
     }
     return json(res, 200, l)
   }
+  if (path === '/nodes/cleanup') {
+    if (method === 'PUT') Object.assign(cleanup, body)
+    const old = Date.now() - cleanup.days * 86_400_000
+    const list = [...state.nodes.values()].filter((n) => !n.local && !n.favorite && !n.ignored && (n.last_heard < old || (cleanup.mqtt_only && n.via_mqtt) || (cleanup.no_name && n.long_name.startsWith('Meshtastic '))))
+    return json(res, 200, { settings: cleanup, nodes: list })
+  }
+  if (path === '/nodes/forget' && method === 'POST') {
+    for (const id of body.node_ids as string[]) state.nodes.delete(id)
+    return json(res, 200, { removed: (body.node_ids as string[]).length, kept: 0 })
+  }
   if (method === 'PUT' && (m = path.match(/^\/nodes\/(![0-9a-f]{8})\/marks$/))) {
     const id = m[1]!
     const num = Number.parseInt(id.slice(1), 16)
@@ -347,6 +357,8 @@ async function handle(req: IncomingMessage, res: Res) {
   }
   return fail(res, 404, `no mock for ${route}`)
 }
+
+const cleanup = { auto: false, days: 7, no_name: false, mqtt_only: false }
 
 export function mockApi(): Plugin {
   return {

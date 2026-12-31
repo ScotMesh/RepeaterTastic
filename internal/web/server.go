@@ -57,6 +57,8 @@ type Options struct {
 	// Sensors holds the host's sensors (nil when the host has none: GET /sensors then reports
 	// enabled false and the rest answer 503).
 	Sensors *sensors.Registry
+	// Cleaner removes old nodes (nil = one of its own, that doesn't run every day).
+	Cleaner *mesh.Cleaner
 	// SensorsChanged hands a saved sensors section back to the daemon: the registry takes the new
 	// sources, and hosted nodes learn who publishes what. Nil applies the sources to the registry
 	// and nothing else.
@@ -207,6 +209,9 @@ func New(o Options) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
+	if o.Cleaner == nil {
+		o.Cleaner = mesh.NewCleaner(o.Host, o.Config.Cleanup, o.Log)
+	}
 	s := &Server{opt: o, cfg: o.Config, host: o.Host, auth: a, log: o.Log.With("component", "web"), mux: http.NewServeMux()}
 	s.booted = cloneConfig(o.Config)
 	s.radios = append(s.radios, &radioCtx{id: config.MainRadioID, name: o.Config.RadioConfigs()[0].Name, host: o.Host, api: o.API, udp: o.UDP, mqtt: o.MQTT})
@@ -315,6 +320,9 @@ func (s *Server) routes() {
 	priv("POST /api/v1/nodes/{id}/traceroute", s.traceroute)
 	priv("POST /api/v1/nodes/{id}/request-nodeinfo", s.requestNodeInfo)
 	priv("PUT /api/v1/nodes/{id}/marks", s.markNode)
+	priv("GET /api/v1/nodes/cleanup", s.getCleanup)
+	priv("PUT /api/v1/nodes/cleanup", s.putCleanup)
+	priv("POST /api/v1/nodes/forget", s.forgetNodes)
 	priv("DELETE /api/v1/nodes/{id}", s.deleteNode)
 
 	priv("GET /api/v1/packets", s.listPackets)

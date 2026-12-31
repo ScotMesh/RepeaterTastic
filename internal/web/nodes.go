@@ -256,11 +256,26 @@ func (s *Server) deleteNode(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "bad node id")
 		return
 	}
-	if s.hostFor(r).Identity(num) != nil {
+	h := s.hostFor(r)
+	if h.SiteIdentity(num) {
 		writeError(w, http.StatusConflict, "that node is one of this host's identities; delete it under Identities")
 		return
 	}
-	s.hostFor(r).DB.Delete(num)
+	if h.Ignored(num) {
+		writeError(w, http.StatusConflict, "that node is ignored; allow it first")
+		return
+	}
+	off := false
+	if h.Marks().Get(num) != (mesh.Mark{}) {
+		_, err = h.SetMark(num, mesh.MarkChange{Favorite: &off, Muted: &off})
+	}
+	if err == nil {
+		_, err = h.Forget([]uint32{num})
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "not saved: "+err.Error())
+		return
+	}
 	w.WriteHeader(http.StatusNoContent)
 }
 

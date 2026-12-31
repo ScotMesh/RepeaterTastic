@@ -129,3 +129,21 @@ On **Nodes & map**, press the star beside a node, or open it for all three:
   with the *Client base* role.
 - The list is kept in `marks.json` in the state directory. The first time each node connects, whatever
   you had already starred, muted or ignored in an app is added to it.
+
+## Cleaning up old nodes
+
+**Clean up** on **Nodes & map** lists the nodes it would remove before it removes any:
+
+![The Clean up dialog, listing what it would remove](images/nodes-clean-up.png)
+
+- Nodes not heard for a number of days, 7 unless you change it.
+- If you tick them: nodes without a name, and nodes heard only over MQTT.
+
+Starred, ignored and own nodes always stay, and so do the relay's favourites. A removed node also goes
+from every identity, so the apps stop listing it. If it transmits again it comes back.
+
+Its key goes too. You can't send it an encrypted message until it next announces itself, so star the
+nodes you want to keep in touch with. Chats are kept.
+
+*Clean up every day* does the same once a day. It is off to begin with, and leaves alone contacts you
+added that have never been heard.
