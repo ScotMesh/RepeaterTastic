@@ -200,8 +200,9 @@ account menu) and stored in the state folder, not in this file.
 ```yaml
 hosted:
     meshtasticd: /usr/bin/meshtasticd   # "" = meshtasticd on PATH; must be 2.8.0 or newer
-    docker_image: ""                 # or run it in Docker, e.g. meshtastic/meshtasticd:2.8.0.47db0e3-alpha-debian
+    docker_image: ""                 # or run it in Docker, e.g. meshtastic/meshtasticd:alpha-debian (the newest)
     port_base: 4500                  # client API ports: radio n (0 = main) uses 100 ports from port_base + 100·n
+    skip_update_check: false         # true stops the daily look for newer meshtasticd releases
 ```
 
 RepeaterTastic doesn't run nodes itself. The relay persona of each modem or HAT radio, and every
@@ -212,6 +213,11 @@ run on meshtasticd, one hop behind it. There's no fallback: an identity whose me
 started stays off air, retrying with backoff, until it can — the top bar and `GET /api/v1/status`
 say why (see [meshtasticd nodes](meshtasticd-nodes.md)).
 
+- **Any version from 2.8.0 on.** RepeaterTastic isn't tied to a meshtasticd version: install the
+  newest and update it when you like. Once a day it reads Meshtastic's release list on GitHub, and
+  Configuration → meshtasticd says when a newer version is out, with the command to update. If
+  Meshtastic has withdrawn the version you run, the top bar warns you. It never updates meshtasticd
+  itself: an update takes every node off air for about a minute, and releases do get withdrawn.
 - **Same node numbers.** RepeaterTastic keeps each identity's key and gives it to its meshtasticd,
   so node numbers, chats and app pairings stay. A meshtasticd that loses or changes its key gets it
   back at the next connect; one that won't keep it after three tries stays off air.

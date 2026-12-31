@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 
@@ -92,7 +93,35 @@ func (s *Server) nodesHealth() map[string]any {
 		}
 		launcher = h.Launcher
 	}
-	return map[string]any{"state": state, "nodes": total, "up": up, "problems": problems, "version": version, "launcher": launcher}
+	out := map[string]any{"state": state, "nodes": total, "up": up, "problems": problems, "version": version, "launcher": launcher}
+	s.cfgMu.Lock()
+	skip := s.cfg.Hosted.SkipUpdateCheck
+	s.cfgMu.Unlock()
+	if s.opt.Releases == nil || skip {
+		return out
+	}
+	u := s.opt.Releases.Update(version)
+	out["update"] = u
+	if u.Revoked {
+		out["problems"] = append(problems, "meshtasticd "+version+" was withdrawn by Meshtastic: update it")
+		if rank[state] < rank[nodes.HealthWarning] {
+			out["state"] = nodes.HealthWarning
+		}
+	}
+	return out
+}
+
+// checkMeshtasticdUpdate is POST /hosted/check-update: look for a newer meshtasticd now.
+func (s *Server) checkMeshtasticdUpdate(w http.ResponseWriter, r *http.Request) {
+	if s.opt.Releases == nil {
+		writeError(w, http.StatusServiceUnavailable, "this RepeaterTastic doesn't look for meshtasticd updates")
+		return
+	}
+	if err := s.opt.Releases.Refresh(r.Context()); err != nil {
+		writeError(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, s.nodesHealth())
 }
 
 func (s *Server) getHosted(w http.ResponseWriter, r *http.Request) {
@@ -100,7 +129,8 @@ func (s *Server) getHosted(w http.ResponseWriter, r *http.Request) {
 	hc := s.cfg.Hosted
 	s.cfgMu.Unlock()
 	writeJSON(w, http.StatusOK, map[string]any{"meshtasticd": hc.Meshtasticd, "docker_image": hc.DockerImage,
-		"port_base": hc.HostedPortBase(), "min_version": nodes.MinFirmware, "instances": s.hostedInstances(),
+		"port_base": hc.HostedPortBase(), "min_version": nodes.MinFirmware,
+		"skip_update_check": hc.SkipUpdateCheck, "default_image": nodes.DefaultImage, "in_container": os.Getenv("REPEATERTASTIC_CONTAINER") != "", "instances": s.hostedInstances(),
 		"restart_required": len(s.restartReasons()) > 0})
 }
 
@@ -116,6 +146,8 @@ func (s *Server) putHosted(w http.ResponseWriter, r *http.Request) {
 	}
 	s.cfgMu.Lock()
 	next := *s.cfg
+	sameProgram := next.Hosted.Meshtasticd == req.Meshtasticd && next.Hosted.DockerImage == req.DockerImage &&
+		next.Hosted.SkipUpdateCheck != req.SkipUpdateCheck
 	next.Hosted = req
 	err := next.Validate()
 	s.cfgMu.Unlock()
@@ -123,12 +155,14 @@ func (s *Server) putHosted(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	// Check the launcher will run: better to say so now than after the restart.
-	ctx, cancel := context.WithTimeout(r.Context(), 90*time.Second)
-	defer cancel()
-	if _, err := nodes.CheckLauncher(ctx, nodes.LauncherFor(req.Meshtasticd, req.DockerImage)); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
-		return
+	if !sameProgram { // switching the update check needs no working meshtasticd
+		// Check the launcher will run: better to say so now than after the restart.
+		ctx, cancel := context.WithTimeout(r.Context(), 90*time.Second)
+		defer cancel()
+		if _, err := nodes.CheckLauncher(ctx, nodes.LauncherFor(req.Meshtasticd, req.DockerImage)); err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
 	}
 	s.cfgMu.Lock()
 	s.cfg.Hosted = req

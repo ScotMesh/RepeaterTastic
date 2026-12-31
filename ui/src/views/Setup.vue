@@ -26,7 +26,7 @@ const step = ref(0)
 const stepId = computed(() => stepList[step.value].id)
 
 // The relay persona and identities run on meshtasticd: which one, installed or in Docker.
-const DEFAULT_IMAGE = 'meshtastic/meshtasticd:2.8.0.47db0e3-alpha-debian'
+const DEFAULT_IMAGE = 'meshtastic/meshtasticd:alpha-debian'
 const hostedVia = ref<'exec' | 'docker'>('exec')
 const hostedBinary = ref('')
 const hostedImage = ref(DEFAULT_IMAGE)
@@ -505,7 +505,7 @@ async function finish() {
                 <Server class="size-4 shrink-0 text-ink-3" />
                 <div class="min-w-0">
                   <div class="text-[13px] font-medium">Run meshtasticd</div>
-                  <div class="text-2xs text-ink-3">Needs meshtasticd 2.8.0 or newer, installed or in Docker.</div>
+                  <div class="text-2xs text-ink-3">Any meshtasticd from {{ runtimes?.min_version ?? '2.8.0' }} on, installed or in Docker. The newest is best.</div>
                 </div>
               </div>
               <div class="mt-3 space-y-3 pl-7">

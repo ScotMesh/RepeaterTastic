@@ -6,6 +6,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -156,5 +157,40 @@ func TestNodesHealthAcrossRadios(t *testing.T) {
 	}
 	if got := s.hostedInstances(); len(got) != 0 {
 		t.Fatalf("instances = %v", got)
+	}
+}
+
+func TestMeshtasticdUpdateCheck(t *testing.T) {
+	gh := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, `[{"tag_name":"v2.8.4.aaaaaaa","name":"2.8.4 Alpha","prerelease":true,"published_at":"2026-12-27T00:00:00Z"},
+			{"tag_name":"v2.8.0.bbbbbbb","name":"2.8.0 Alpha (Revoked)","prerelease":true,"published_at":"2026-09-01T00:00:00Z"}]`)
+	}))
+	defer gh.Close()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	env := newTestEnv(t, func(o *Options) {
+		x := nodes.NewHosting(ctx, nodes.HostingOptions{Launcher: idleLauncher{}, Air: nodes.NewLoRaAir(o.Host, nil),
+			Radio: "main", Dir: t.TempDir(), PortBase: freePort(t)})
+		x.SetLauncherCheck("2.8.0", nil)
+		o.Hosting = map[string]*nodes.Hosting{"main": x}
+		o.Releases = nodes.NewReleases(gh.URL, "")
+	})
+	tok := env.signIn(t)
+	code, h, _ := call(t, env.srv, "POST", "/api/v1/hosted/check-update", tok, map[string]any{})
+	u, _ := h["update"].(map[string]any)
+	if code != 200 || h["state"] != nodes.HealthWarning || u["revoked"] != true || u["available"] != true {
+		t.Fatalf("a withdrawn version should warn: %d %v", code, h)
+	}
+	// Turning the check off works without a meshtasticd, needs no restart and drops the warning.
+	code, obj, _ := call(t, env.srv, "PUT", "/api/v1/hosted", tok, map[string]any{"skip_update_check": true})
+	if code != 200 || obj["skip_update_check"] != true || obj["restart_required"] != false {
+		t.Fatalf("switching the check off: %d %v", code, obj)
+	}
+	if h := env.s.nodesHealth(); h["state"] != nodes.HealthOK || h["update"] != nil || env.s.MeshtasticdUpdateCheck() {
+		t.Fatalf("still checking: %v", h)
+	}
+	gh.Close()
+	if code, _, _ := call(t, env.srv, "POST", "/api/v1/hosted/check-update", tok, map[string]any{}); code != http.StatusBadGateway {
+		t.Fatalf("an unreachable list: %d", code)
 	}
 }

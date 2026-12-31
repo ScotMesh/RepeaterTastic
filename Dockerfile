@@ -3,6 +3,10 @@
 # embedded (internal/web/dist is committed), so no Node toolchain is needed here. See
 # deploy/docker-compose.example.yml and the README.
 
+# The newest meshtasticd at build time; pick another with e.g.
+# --build-arg MESHTASTICD_TAG=2.8.4.518d1da-alpha-debian.
+ARG MESHTASTICD_TAG=alpha-debian
+
 # Go cross-compiles, so the build stage runs natively whatever the target platform.
 FROM --platform=$BUILDPLATFORM golang:1.25-bookworm AS build
 ARG TARGETOS
@@ -25,14 +29,17 @@ RUN --mount=type=secret,id=map_api_key \
 
 # The relay persona and identities are meshtasticd instances the daemon starts in this container
 # (hosted.meshtasticd left empty finds it on the PATH).
-FROM meshtastic/meshtasticd:2.8.0.47db0e3-alpha-debian
+FROM meshtastic/meshtasticd:${MESHTASTICD_TAG}
 RUN useradd --system --uid 65532 --home-dir /data --shell /usr/sbin/nologin repeatertastic && \
     usermod -aG dialout repeatertastic && \
     install -d -o repeatertastic -g repeatertastic /data
 COPY --from=build /out/repeatertastic /usr/local/bin/repeatertastic
 COPY --from=build /out/kisstool /usr/local/bin/kisstool
+# The meshtasticd image has no CA certificates: the plugin store and the update check need them.
+COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 ENV REPEATERTASTIC_CONFIG=/data/repeatertastic.yaml \
-    REPEATERTASTIC_STATE_DIR=/data
+    REPEATERTASTIC_STATE_DIR=/data \
+    REPEATERTASTIC_CONTAINER=1
 USER repeatertastic
 VOLUME /data
 # Config and state (identity keys, chats, node DB, the nodes' meshtasticd state) live on the volume.

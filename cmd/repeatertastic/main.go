@@ -267,10 +267,12 @@ func startWeb(ctx context.Context, opts web.Options, radios []*radioRuntime, log
 	opts.Host, opts.API, opts.UDP, opts.MQTT = primary.host, primary.api, primary.udp, primary.mqtt
 	opts.MapAPIKey, opts.MapKeySource = key, source
 	opts.Hosting, opts.Radios = hostings, extra
+	opts.Releases = nodes.NewReleases(nodes.ReleasesURL, opts.Config.StateDir)
 	srv, err := web.New(opts)
 	if err != nil {
 		return err
 	}
+	go opts.Releases.Run(ctx, srv.MeshtasticdUpdateCheck)
 	go func() {
 		if err := srv.Run(ctx); err != nil {
 			log.Error("web server stopped", "err", err)

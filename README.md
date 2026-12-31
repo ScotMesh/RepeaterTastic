@@ -36,7 +36,7 @@ Scottish mesh sites, and useful anywhere.
   the installer sets it up. The top bar shows whether every node is running.
 
 > **Status:** running on a ScotMesh site on a Heltec V3, alongside Reticulum. Still young: expect
-> changes. Needs meshtasticd 2.8.0 or newer. Verified on air with KISS modems, a CH341 stick and a
+> changes. Works with any meshtasticd from 2.8.0 on, and tells you when a newer one is out. Verified on air with KISS modems, a CH341 stick and a
 > board on Meshtastic firmware: channel messages, PKI DMs with ACKs, local DMs between identities,
 > MQTT, and the official apps and CLI on the identity ports.
 

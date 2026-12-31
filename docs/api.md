@@ -607,10 +607,16 @@ board itself as its relay; its identities still run on meshtasticd, one hop behi
 
 | Method and path | Body → response |
 | --- | --- |
-| `GET /hosted` | → `{"meshtasticd", "docker_image", "port_base", "min_version", "instances", "restart_required"}` |
-| `PUT /hosted` | `{"meshtasticd", "docker_image", "port_base"}` → the same as `GET` (applies at restart) |
+| `GET /hosted` | → `{"meshtasticd", "docker_image", "port_base", "min_version", "skip_update_check", "default_image", "in_container", "instances", "restart_required"}` |
+| `PUT /hosted` | `{"meshtasticd", "docker_image", "port_base", "skip_update_check"}` → the same as `GET` (applies at restart, `skip_update_check` at once) |
+| `POST /hosted/check-update` | Looks for a newer meshtasticd now → `nodes` as in `GET /status`; 502 when the list can't be read |
 | `GET /hosted/{name}/log` | → `[{"time", "text"}]`, the last 1000 lines that instance's meshtasticd printed, oldest first |
 
+- `nodes.update` in `GET /status` says what Meshtastic's releases mean for the version running:
+  `{"available", "revoked", "untested", "latest": {"version", "published", "url", "prerelease",
+  "revoked"}, "checked", "error"}`. `revoked` means Meshtastic withdrew the running version, which also
+  makes `state` at least `warning`; `untested` that it is newer than this RepeaterTastic was tested
+  with. It is left out when `skip_update_check` is on.
 - `instances` are the meshtasticd processes running now: `{"radio", "role", "name", "launcher",
   "port", "running", "connected", "since", "restarts", "reboots", "last_error", "stops",
   "firmware", "node_id", "sensors"}`. `role` is `persona` or `identity`; `sensors` are the ids of the
