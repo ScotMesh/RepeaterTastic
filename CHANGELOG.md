@@ -5,7 +5,7 @@ What changed in each release, in the order they happened. Dates are when the tag
 The version is whatever `git describe` says, so a build between releases calls itself
 `v0.5.0-3-gabc1234`: three commits after v0.5.0.
 
-## Unreleased
+## v0.6.0 — 2026-12-31
 
 **Replies, reactions and more from each node.**
 
@@ -29,6 +29,7 @@ one list for the whole site, so every radio and identity agrees.
 - **Ignore** stops everything a node sends: not received, relayed, passed to MQTT or shown to plugins.
   Packets still lists it, marked *ignored*. You can ignore a node by ID before hearing it.
 - Fixed: a star or ignore set in one identity's app was lost when another identity connected.
+
 **meshtasticd updates.** RepeaterTastic is no longer tied to one meshtasticd version. It runs on any
 from 2.8.0 on, new Docker installs take the newest, and Configuration → meshtasticd says when a newer
 one is out, with the command to update.
@@ -39,6 +40,7 @@ one is out, with the command to update.
   *Check daily*). RepeaterTastic never updates meshtasticd itself.
 - Tested on meshtasticd 2.8.4: an update keeps node numbers, channels, chats and sensors.
 - The Docker image can reach https sites again: the plugin store didn't load in it.
+
 **Fixed: nodes looked freshly heard after a restart.** meshtasticd resends the last position and telemetry
 of up to 200 nodes to whatever connects, and each counted as a new packet. Old nodes looked active in
 the list, the counts and the public feeds. They now keep the time they were really heard.
