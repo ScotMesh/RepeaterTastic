@@ -367,7 +367,7 @@ is a Meshtastic routing error such as `NO_INTERFACE` or `MAX_RETRANSMIT`.
 {"node_id": "!5b9e2213", "node_num": 1537090067, "long_name": "Hilltop", "short_name": "HILL",
  "hw_model": "HELTEC_V3", "role": "ROUTER", "has_user": true, "has_public_key": true,
  "last_heard": 1757900000000, "snr": 7.25, "rssi": -88, "hops_away": 0, "next_hop": null,
- "via_mqtt": false, "local": false, "favorite": false, "ignored": false,
+ "via_mqtt": false, "local": false, "favorite": false, "ignored": false, "muted": false,
  "position": {"lat": 55.95, "lon": -3.19, "alt": 120, "time": 1757900000000},
  "telemetry": {"battery": 87, "voltage": 4.05, "channel_util": 12.3, "air_util_tx": 1.2},
  "known_by": ["!a1c40e07"]}
@@ -384,6 +384,7 @@ is a Meshtastic routing error such as `NO_INTERFACE` or `MAX_RETRANSMIT`.
 | --- | --- |
 | `POST /nodes/{node_id}/traceroute[?radio=<id>]` | `{"from"}` → 202 `{"status": "sent"}` |
 | `POST /nodes/{node_id}/request-nodeinfo[?radio=<id>]` | `{"from"}` → 202 `{"status": "sent"}` |
+| `PUT /nodes/{node_id}/marks` | `{"favorite", "ignored", "muted"}`, any of them → the node |
 | `DELETE /nodes/{node_id}[?radio=<id>]` | → 204 |
 | `GET /nodes/{node_id}/sightings` | → `[{"radio_id", "radio_name", "last_heard", "snr", "rssi", "hops_away", "via_mqtt"}]` |
 
@@ -392,6 +393,9 @@ is a Meshtastic routing error such as `NO_INTERFACE` or `MAX_RETRANSMIT`.
   `NO_INTERFACE` in monitor or off mode. The result arrives as an SSE `traceroute` event, or an event
   with `error` after 60 seconds without a reply.
 - Deleting a local identity's node answers 409.
+- `marks` star, ignore or mute a node for the whole site, whether it has been heard or not. What you
+  leave out stays as it is. Starring and ignoring exclude each other. One of this site's own
+  identities answers 409. See [Star, mute and ignore](web-gui.md#star-mute-and-ignore).
 - `sightings` lists what every radio on this mast knows about a node, freshest first ([Several
   radios](radios.md)).
 
@@ -419,7 +423,7 @@ is a Meshtastic routing error such as `NO_INTERFACE` or `MAX_RETRANSMIT`.
 
 | `direction` | `kind` |
 | --- | --- |
-| `rx` | `heard` (decoded, not for our identities), `delivered` (to one of our identities), `relayed`, `dup`, `echo` (our own packet repeated back), `legacy` (pre-2.3 firmware), `undecryptable`, `bad` |
+| `rx` | `heard` (decoded, not for our identities), `delivered` (to one of our identities), `relayed`, `dup`, `echo` (our own packet repeated back), `legacy` (pre-2.3 firmware), `undecryptable`, `ignored` (from a node you ignore: logged only), `bad` |
 | `tx` | `ours`, `relayed` |
 | `local` | `local`: a DM between identities on this host, delivered without the radio |
 

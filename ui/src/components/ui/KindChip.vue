@@ -10,9 +10,10 @@ const styles: Record<PacketKind, string> = {
   dup: 'bg-ink-3/14 text-ink-3',
   undecryptable: 'bg-bad/12 text-bad',
   local: 'bg-violet/14 text-violet',
+  ignored: 'bg-ink-3/14 text-ink-3',
 }
 const labels: Record<PacketKind, string> = {
-  ours: 'ours', delivered: 'delivered', relayed: 'relayed', dup: 'dup', undecryptable: 'undecryptable', local: 'local',
+  ours: 'ours', delivered: 'delivered', relayed: 'relayed', dup: 'dup', undecryptable: 'undecryptable', local: 'local', ignored: 'ignored',
 }
 </script>
 

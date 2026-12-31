@@ -314,6 +314,7 @@ func (s *Server) routes() {
 	priv("GET /api/v1/nodes", s.listNodes)
 	priv("POST /api/v1/nodes/{id}/traceroute", s.traceroute)
 	priv("POST /api/v1/nodes/{id}/request-nodeinfo", s.requestNodeInfo)
+	priv("PUT /api/v1/nodes/{id}/marks", s.markNode)
 	priv("DELETE /api/v1/nodes/{id}", s.deleteNode)
 
 	priv("GET /api/v1/packets", s.listPackets)

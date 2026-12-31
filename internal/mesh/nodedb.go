@@ -26,10 +26,9 @@ type NodeEntry struct {
 	HopsAway  int // -1 unknown
 	ViaMQTT   bool
 	NextHop   uint8
-	Favorite  bool
-	Ignored   bool
 	Channel   uint32
 	Local     bool
+	Mark      // the operator's, filled in when an entry is read
 }
 
 func (e *NodeEntry) PublicKey() []byte {
@@ -44,6 +43,7 @@ type NodeDB struct {
 	mu    sync.RWMutex
 	nodes map[uint32]*NodeEntry
 	dirty bool
+	marks *Marks
 }
 
 func NewNodeDB() *NodeDB { return &NodeDB{nodes: map[uint32]*NodeEntry{}} }
@@ -55,7 +55,16 @@ func (db *NodeDB) Get(num uint32) (NodeEntry, bool) {
 	if !ok {
 		return NodeEntry{}, false
 	}
-	return *e, true
+	return db.marked(e), true
+}
+
+// marked is a copy of an entry with the operator's marks.
+func (db *NodeDB) marked(e *NodeEntry) NodeEntry {
+	c := *e
+	if db.marks != nil {
+		c.Mark = db.marks.Get(e.Num)
+	}
+	return c
 }
 
 func (db *NodeDB) entry(num uint32) *NodeEntry {
@@ -177,7 +186,7 @@ func (db *NodeDB) Snapshot() []NodeEntry {
 	defer db.mu.RUnlock()
 	out := make([]NodeEntry, 0, len(db.nodes))
 	for _, e := range db.nodes {
-		out = append(out, *e)
+		out = append(out, db.marked(e))
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].LastHeard.After(out[j].LastHeard) })
 	return out
@@ -195,6 +204,7 @@ func (e NodeEntry) NodeInfo() *pb.NodeInfo {
 		Channel:    e.Channel,
 		IsFavorite: e.Favorite,
 		IsIgnored:  e.Ignored,
+		IsMuted:    e.Muted,
 	}
 	if e.LastHeard.IsZero() {
 		ni.LastHeard = 0
@@ -222,8 +232,6 @@ type nodeRecord struct {
 	HopsAway  int     `json:"hops_away"`
 	ViaMQTT   bool    `json:"via_mqtt,omitempty"`
 	NextHop   uint8   `json:"next_hop,omitempty"`
-	Favorite  bool    `json:"favorite,omitempty"`
-	Ignored   bool    `json:"ignored,omitempty"`
 	Channel   uint32  `json:"channel,omitempty"`
 }
 
@@ -250,7 +258,7 @@ func (db *NodeDB) Save(path string) error {
 		recs = append(recs, nodeRecord{
 			Num: e.Num, User: marshalOpt(e.User), Position: marshalOpt(e.Position), Metrics: marshalOpt(e.Metrics),
 			LastHeard: e.LastHeard.UnixMilli(), SNR: e.SNR, RSSI: e.RSSI, HopsAway: e.HopsAway, ViaMQTT: e.ViaMQTT,
-			NextHop: e.NextHop, Favorite: e.Favorite, Ignored: e.Ignored, Channel: e.Channel,
+			NextHop: e.NextHop, Channel: e.Channel,
 		})
 	}
 	db.dirty = false
@@ -274,7 +282,7 @@ func (db *NodeDB) Load(path string) error {
 	defer db.mu.Unlock()
 	for _, r := range recs {
 		e := &NodeEntry{Num: r.Num, SNR: r.SNR, RSSI: r.RSSI, HopsAway: r.HopsAway, ViaMQTT: r.ViaMQTT,
-			NextHop: r.NextHop, Favorite: r.Favorite, Ignored: r.Ignored, Channel: r.Channel}
+			NextHop: r.NextHop, Channel: r.Channel}
 		if r.LastHeard > 0 {
 			e.LastHeard = time.UnixMilli(r.LastHeard)
 		}

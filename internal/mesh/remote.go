@@ -127,6 +127,9 @@ func (h *Host) SyncRemote(id *Identity, st RemoteState) {
 		}
 		h.DB.Update(n.GetNum(), func(e *NodeEntry) { applyRemoteNode(e, n) })
 	}
+	if err := h.marks.adopt(id.NodeNum, id.IsRelay, st.Nodes, h.SiteIdentity); err != nil {
+		h.log.Warn("saving starred and ignored nodes", "err", err)
+	}
 	h.ChannelsChanged()
 	h.Bus.Publish(Event{Type: "identity", Data: id.NodeID()})
 }
@@ -149,8 +152,6 @@ func applyRemoteNode(e *NodeEntry, n *pb.NodeInfo) {
 		e.HopsAway = int(n.GetHopsAway())
 	}
 	e.ViaMQTT = n.ViaMqtt
-	e.Favorite = n.IsFavorite
-	e.Ignored = n.IsIgnored
 	e.Channel = n.Channel
 }
 

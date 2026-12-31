@@ -41,7 +41,7 @@ type radioRuntime struct {
 
 // startRadio opens a radio's modem, builds its host and identities and starts its client
 // API and UDP link. The host itself is run by the caller.
-func startRadio(ctx context.Context, rc config.RadioConfig, index int, log *slog.Logger, uplinked *mqtt.Uplinked, sh *sensorHub) (*radioRuntime, error) {
+func startRadio(ctx context.Context, rc config.RadioConfig, index int, log *slog.Logger, uplinked *mqtt.Uplinked, sh *sensorHub, marks *mesh.Marks) (*radioRuntime, error) {
 	if err := os.MkdirAll(rc.StateDir, 0o700); err != nil {
 		return nil, fmt.Errorf("state dir: %w", err)
 	}
@@ -54,6 +54,7 @@ func startRadio(ctx context.Context, rc config.RadioConfig, index int, log *slog
 		_ = r.Close()
 		return nil, err
 	}
+	host.SetMarks(marks)
 	var relay *nodes.Node
 	if board != nil {
 		if relay, err = attachBoard(ctx, host, board); err != nil {

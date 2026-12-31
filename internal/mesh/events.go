@@ -205,6 +205,7 @@ type MessageStore struct {
 	read map[uint32]map[string]int64 // conversation → last read time
 	// dirty avoids rewriting the file (SD card wear on a Pi) when nothing changed.
 	dirty bool
+	muted func(nodeID string) bool // whose messages don't count as unread
 }
 
 func NewMessageStore(max int) *MessageStore {
@@ -324,7 +325,7 @@ func (s *MessageStore) Conversations(identity uint32, self string) []Conversatio
 			order = append(order, k)
 		}
 		c.LastText, c.LastTime = m.Text, m.Time
-		if m.Direction == "in" && m.Time > s.read[identity][k] {
+		if m.Direction == "in" && m.Time > s.read[identity][k] && (s.muted == nil || !s.muted(m.From)) {
 			c.Unread++
 		}
 	}

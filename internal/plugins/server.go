@@ -441,7 +441,7 @@ func (m *Manager) pump(ctx context.Context, sess *session, p *plugin, r Radio, g
 func (m *Manager) eventMessage(p *plugin, r Radio, e mesh.Event, has func(string) bool) *pluginv1.HostMessage {
 	switch e.Type {
 	case "packet":
-		if rec, ok := e.Data.(mesh.PacketRecord); ok && has(permPacketsRead) {
+		if rec, ok := e.Data.(mesh.PacketRecord); ok && has(permPacketsRead) && rec.Kind != "ignored" {
 			return packetEvent(r, rec)
 		}
 	case "node":
@@ -472,7 +472,7 @@ func nodeEvent(r Radio, id string) *pluginv1.HostMessage {
 		return nil
 	}
 	n, ok := r.Host.DB.Get(num)
-	if !ok {
+	if !ok || n.Ignored {
 		return nil
 	}
 	return &pluginv1.HostMessage{Msg: &pluginv1.HostMessage_Node{Node: &pluginv1.NodeEvent{Node: nodeProto(r.ID, n)}}}
@@ -506,6 +506,9 @@ func (h *hostServer) ListNodes(ctx context.Context, req *pluginv1.ListNodesReque
 			continue
 		}
 		for _, n := range r.Host.DB.Snapshot() {
+			if n.Ignored {
+				continue
+			}
 			out.Nodes = append(out.Nodes, nodeProto(r.ID, n))
 		}
 	}

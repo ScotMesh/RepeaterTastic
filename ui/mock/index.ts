@@ -238,6 +238,17 @@ async function handle(req: IncomingMessage, res: Res) {
     }
     return json(res, 200, l)
   }
+  if (method === 'PUT' && (m = path.match(/^\/nodes\/(![0-9a-f]{8})\/marks$/))) {
+    const id = m[1]!
+    const num = Number.parseInt(id.slice(1), 16)
+    const node = state.nodes.get(id) ?? ({ node_id: id, node_num: num, long_name: `Meshtastic ${id.slice(-4)}`, short_name: id.slice(-4), hw_model: 'UNSET', role: 'CLIENT', has_public_key: false, last_heard: null, snr: null, rssi: null, hops_away: null, via_mqtt: false, local: false, next_hop: null, position: null, telemetry: null } as never)
+    if (node.local) return fail(res, 409, "that node is one of this site's own identities")
+    Object.assign(node, body)
+    if (body.favorite) node.ignored = false
+    if (body.ignored) node.favorite = false
+    state.nodes.set(id, node)
+    return json(res, 200, node)
+  }
   if ((m = path.match(/^\/nodes\/(![0-9a-f]{8})(?:\/(traceroute|request-nodeinfo))?$/))) {
     const [, id, action] = m
     const node = state.nodes.get(id!)

@@ -52,7 +52,7 @@ func TestNodeDBSnapshotAndNodeInfo(t *testing.T) {
 		e.LastHeard = t0.Add(time.Minute)
 		e.HopsAway = 2
 		e.Metrics = &pb.DeviceMetrics{BatteryLevel: proto.Uint32(80)}
-		e.Favorite = true
+		e.Favorite = true // the site's marks decide
 	})
 	db.Update(3000, func(*NodeEntry) {})
 	snap := db.Snapshot()
@@ -131,7 +131,7 @@ func TestNodeDBSaveLoad(t *testing.T) {
 		e.LastHeard = t0
 		e.Position = &pb.Position{LatitudeI: proto.Int32(5)}
 		e.Metrics = &pb.DeviceMetrics{Voltage: proto.Float32(3.7)}
-		e.HopsAway, e.NextHop, e.Ignored, e.Channel = 1, 0x22, true, 3
+		e.HopsAway, e.NextHop, e.Channel = 1, 0x22, 3
 	})
 	db.Update(11, func(e *NodeEntry) { e.Local = true })
 	if err := db.Save(path); err != nil {
@@ -144,7 +144,7 @@ func TestNodeDBSaveLoad(t *testing.T) {
 	}
 	e, ok := loaded.Get(10)
 	if !ok || e.User.GetLongName() != "Ten" || e.Position.GetLatitudeI() != 5 || e.Metrics.GetVoltage() != 3.7 ||
-		!e.LastHeard.Equal(t0) || e.HopsAway != 1 || e.NextHop != 0x22 || !e.Ignored || e.Channel != 3 {
+		!e.LastHeard.Equal(t0) || e.HopsAway != 1 || e.NextHop != 0x22 || e.Channel != 3 {
 		t.Fatalf("loaded entry = %+v", e)
 	}
 	if _, ok := loaded.Get(11); ok {

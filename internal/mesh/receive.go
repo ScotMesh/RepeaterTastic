@@ -30,7 +30,8 @@ type decodeResult struct {
 // relaying (they hear the frame over the air bridge). raw is the full LoRa frame when it came off
 // the air, else nil.
 func (h *Host) HandleReceived(p *pb.MeshPacket, raw []byte) {
-	if raw == nil && p.GetEncrypted() != nil { // from a link, not the radio
+	ignored := h.Ignored(p.From)
+	if raw == nil && p.GetEncrypted() != nil && !ignored { // from a link, not the radio
 		h.tapLinkHeard(p)
 	}
 	if h.remoteOnly() {
@@ -45,6 +46,14 @@ func (h *Host) HandleReceived(p *pb.MeshPacket, raw []byte) {
 	if badHops(p) {
 		h.Counters.RxBad.Add(1)
 		rec.Kind = "bad"
+		h.publishPacket(rec)
+		return
+	}
+
+	if ignored { // logged, so a block can be seen working, and nothing more
+		h.DB.UpdateFromPacket(p, now)
+		rec.Kind = "ignored"
+		h.describe(&rec, p)
 		h.publishPacket(rec)
 		return
 	}

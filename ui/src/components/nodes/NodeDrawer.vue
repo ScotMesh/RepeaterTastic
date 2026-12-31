@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { BatteryMedium, CircleAlert, IdCard, Lock, MapPin, MessagesSquare, Route as RouteIcon, Trash } from '@lucide/vue'
+import { Ban, BatteryMedium, BellOff, CircleAlert, IdCard, Lock, MapPin, MessagesSquare, Route as RouteIcon, Star, Trash } from '@lucide/vue'
 import { api, enc } from '@/api/client'
 import type { TracerouteEvent } from '@/api/types'
 import Drawer from '@/components/ui/Drawer.vue'
@@ -9,6 +9,7 @@ import NodeAvatar from '@/components/ui/NodeAvatar.vue'
 import CopyButton from '@/components/ui/CopyButton.vue'
 import Spinner from '@/components/ui/Spinner.vue'
 import { live, nodeByLastByte, nodeLabel, on, radioName } from '@/store/live'
+import { setMarks, type Marks } from '@/composables/marks'
 import { confirmDialog } from '@/composables/confirm'
 import { toast, toastError } from '@/composables/toast'
 import { now } from '@/composables/now'
@@ -92,6 +93,14 @@ async function requestNodeinfo() {
   }
 }
 
+const marking = ref(false)
+async function mark(m: Marks) {
+  if (!node.value) return
+  marking.value = true
+  await setMarks(node.value.node_id, m)
+  marking.value = false
+}
+
 async function forget() {
   const n = node.value
   if (!n) return
@@ -140,6 +149,21 @@ const nextHop = computed(() => (node.value?.next_hop ? nodeByLastByte(node.value
     </template>
 
     <div v-if="node" class="space-y-6">
+      <div v-if="!node.local">
+        <div class="grid grid-cols-3 gap-2">
+          <button type="button" class="btn btn-sm" :disabled="marking" :aria-pressed="!!node.favorite" @click="mark({ favorite: !node.favorite })">
+            <Star :class="['size-3.5', node.favorite ? 'text-warn' : '']" :fill="node.favorite ? 'currentColor' : 'none'" />{{ node.favorite ? 'Starred' : 'Star' }}
+          </button>
+          <button type="button" class="btn btn-sm" :disabled="marking" :aria-pressed="!!node.muted" @click="mark({ muted: !node.muted })">
+            <BellOff :class="['size-3.5', node.muted ? 'text-brand' : '']" />{{ node.muted ? 'Muted' : 'Mute' }}
+          </button>
+          <button type="button" class="btn btn-sm" :disabled="marking" :aria-pressed="!!node.ignored" @click="mark({ ignored: !node.ignored })">
+            <Ban :class="['size-3.5', node.ignored ? 'text-bad' : '']" />{{ node.ignored ? 'Ignored' : 'Ignore' }}
+          </button>
+        </div>
+        <p v-if="node.ignored" class="hint">Nothing this node sends is received, relayed or passed to MQTT. Press Ignored to allow it again.</p>
+        <p v-else-if="node.muted" class="hint">Its messages still arrive, but don't count as unread.</p>
+      </div>
       <div class="grid grid-cols-3 gap-2">
         <div class="rounded-xl border border-line-soft bg-raised px-3 py-2">
           <div class="text-2xs text-ink-3">SNR</div>

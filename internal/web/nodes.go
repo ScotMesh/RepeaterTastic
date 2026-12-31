@@ -4,6 +4,7 @@ package web
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strings"
 	"sync"
@@ -70,7 +71,7 @@ func (s *Server) expectTraceroute(from, target string) {
 
 func nodeJSON(e mesh.NodeEntry, knownBy []string) map[string]any {
 	n := map[string]any{"node_id": wire.NodeID(e.Num), "node_num": e.Num, "has_public_key": e.PublicKey() != nil,
-		"snr": nil, "rssi": nil, "via_mqtt": e.ViaMQTT, "local": e.Local, "favorite": e.Favorite, "ignored": e.Ignored,
+		"snr": nil, "rssi": nil, "via_mqtt": e.ViaMQTT, "local": e.Local, "favorite": e.Favorite, "ignored": e.Ignored, "muted": e.Muted,
 		"last_heard": nil, "hops_away": nil, "next_hop": nil}
 	// Signal is only measured for nodes heard directly (as in the firmware); for relayed,
 	// MQTT and local nodes 0/0 means "unknown", not a 0 dB link.
@@ -261,6 +262,34 @@ func (s *Server) deleteNode(w http.ResponseWriter, r *http.Request) {
 	}
 	s.hostFor(r).DB.Delete(num)
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// markNode is PUT /nodes/{id}/marks: star, ignore or mute a node for the whole site.
+func (s *Server) markNode(w http.ResponseWriter, r *http.Request) {
+	num, err := wire.ParseNodeID(r.PathValue("id"))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "node id must look like !a1c40e07")
+		return
+	}
+	var c mesh.MarkChange
+	if !readJSON(w, r, &c) {
+		return
+	}
+	h := s.hostFor(r)
+	_, err = h.SetMark(num, c)
+	switch {
+	case errors.Is(err, mesh.ErrOwnNode):
+		writeError(w, http.StatusConflict, err.Error())
+	case err != nil:
+		writeError(w, http.StatusInternalServerError, "not saved: "+err.Error())
+	default:
+		if list := s.siteNodes(s.radios, num); len(list) > 0 {
+			writeJSON(w, http.StatusOK, list[0])
+			return
+		}
+		e := mesh.NodeEntry{Num: num, HopsAway: -1}
+		writeJSON(w, http.StatusOK, nodeJSON(e, []string{}))
+	}
 }
 
 // nodeSightings is GET /nodes/{id}/sightings: what every radio knows about a node.
