@@ -180,6 +180,34 @@ func (h *Host) sendRemote(from *Identity, r Remote, p *pb.MeshPacket) error {
 	return nil
 }
 
+// replayAge is how old a packet must be to be history rather than a slow delivery.
+const replayAge = 2 * time.Minute
+
+// replayedAt says when a packet was first heard, if it is history: meshtasticd resends the last
+// position and telemetry of every node to each client that connects, without an RSSI.
+func replayedAt(p *pb.MeshPacket, now time.Time) (time.Time, bool) {
+	if p.RxRssi != nil {
+		return time.Time{}, false
+	}
+	if p.GetRxTime() == 0 { // it doesn't know when; a live packet off the air has an RSSI
+		return time.Time{}, p.TransportMechanism == pb.MeshPacket_TRANSPORT_LORA
+	}
+	at := time.Unix(int64(p.GetRxTime()), 0)
+	return at, now.Sub(at) > replayAge
+}
+
+// remoteReplayed takes what a resent packet says, unless the node has been heard since.
+func (h *Host) remoteReplayed(id *Identity, p *pb.MeshPacket, at time.Time) {
+	if p.From == id.NodeNum || p.GetDecoded() == nil {
+		return
+	}
+	if e, ok := h.DB.Get(p.From); ok && e.LastHeard.Truncate(time.Second).After(at) {
+		return
+	}
+	h.DB.Update(p.From, func(e *NodeEntry) { e.LastHeard = at })
+	h.sniffContent(p, remoteDecoded(id, p), at)
+}
+
 // RemoteReceived takes a packet the node gave its client: something it received (decoded, or
 // opaque if it couldn't decrypt it) or a result for one of our sends.
 func (h *Host) RemoteReceived(id *Identity, p *pb.MeshPacket) {
@@ -187,6 +215,11 @@ func (h *Host) RemoteReceived(id *Identity, p *pb.MeshPacket) {
 		return
 	}
 	now := time.Now()
+	if at, ok := replayedAt(p, now); ok {
+		h.remoteReplayed(id, p, at)
+		deliverRemote(id, p, now)
+		return
+	}
 	h.Counters.Rx.Add(1)
 	d := p.GetDecoded()
 	if p.From != id.NodeNum {
