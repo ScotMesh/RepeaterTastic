@@ -101,7 +101,7 @@ func run(cfgPath string) error {
 		log.Info("sensors", "sources", len(cfg.Sensors.Sources), "attachments", len(cfg.Sensors.Attach))
 	}
 
-	radios, err := startRadios(ctx, cfg.RadioConfigs(), log, sh)
+	radios, err := startRadios(ctx, cfg.RadioConfigs(), log, sh, loadMarks(cfg.StateDir, log))
 	for _, rt := range radios {
 		defer rt.radio.Close()
 	}
@@ -160,9 +160,18 @@ func applyStagedIdentities(cfg *config.Config, log *slog.Logger) {
 	}
 }
 
+// loadMarks reads the site's starred, ignored and muted nodes.
+func loadMarks(stateDir string, log *slog.Logger) *mesh.Marks {
+	m, err := mesh.LoadMarks(filepath.Join(stateDir, "marks.json"))
+	if err != nil {
+		log.Error("starred, ignored and muted nodes can't be read; changes won't be saved", "err", err)
+	}
+	return m
+}
+
 // startRadios starts every radio in order. On failure it still returns the radios that
 // started, so the caller can close them.
-func startRadios(ctx context.Context, rcs []config.RadioConfig, log *slog.Logger, sh *sensorHub) ([]*radioRuntime, error) {
+func startRadios(ctx context.Context, rcs []config.RadioConfig, log *slog.Logger, sh *sensorHub, marks *mesh.Marks) ([]*radioRuntime, error) {
 	uplinked := mqtt.NewUplinked() // one per site: a packet heard on two radios is published once
 	var radios []*radioRuntime
 	for _, rc := range rcs {
@@ -170,7 +179,7 @@ func startRadios(ctx context.Context, rcs []config.RadioConfig, log *slog.Logger
 		if len(rcs) > 1 {
 			rlog = log.With("radio", rc.ID)
 		}
-		rt, err := startRadio(ctx, rc, len(radios), rlog, uplinked, sh)
+		rt, err := startRadio(ctx, rc, len(radios), rlog, uplinked, sh, marks)
 		if err != nil {
 			return radios, fmt.Errorf("radio %s: %w", rc.ID, err)
 		}

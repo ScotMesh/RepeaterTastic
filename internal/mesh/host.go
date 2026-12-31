@@ -261,6 +261,7 @@ type Host struct {
 	Packets  *PacketLog
 	Messages *MessageStore
 	Counters Counters
+	marks    *Marks // shared by the site
 
 	hist *History
 	txq  *TxQueue
@@ -309,7 +310,7 @@ func NewHost(cfg Config, r radio.Radio, log *slog.Logger) (*Host, error) {
 	if log == nil {
 		log = slog.Default()
 	}
-	return &Host{
+	h := &Host{
 		log: log, radio: r, cfg: cfg, rp: rp,
 		ids:       map[uint32]*Identity{},
 		chanCache: nil,
@@ -322,7 +323,9 @@ func NewHost(cfg Config, r radio.Radio, log *slog.Logger) (*Host, error) {
 		txq:       NewTxQueue(64),
 		started:   time.Now(),
 		stateDir:  cfg.StateDir,
-	}, nil
+	}
+	h.SetMarks(NewMarks())
+	return h, nil
 }
 
 func (h *Host) Config() Config {
@@ -642,10 +645,12 @@ func (h *Host) rxLoop(ctx context.Context) {
 			if h.Config().RelayRole == RoleOff {
 				continue // the radio is off: whatever the modem hears is ignored
 			}
-			for _, t := range h.airTaps() {
-				t.Heard(f)
-			}
 			p := wire.DecodeFrame(f.Data, int32(f.RSSI), f.SNR)
+			if p == nil || !h.Ignored(p.From) {
+				for _, t := range h.airTaps() {
+					t.Heard(f)
+				}
+			}
 			if p == nil {
 				h.Counters.RxBad.Add(1)
 				continue

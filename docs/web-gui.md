@@ -37,7 +37,7 @@ many open tabs don't use up the browser's connections to the host, and catches u
 | **Identities** | Create, import, edit, move and delete identities. Each shows its app port, connected apps, airtime and channels. The relay persona is created for you and can't be deleted |
 | **Chat** | Channel conversations and DMs for any identity, the relay persona included (**Speaking as**), with delivery ticks |
 | **Channels** | Every identity's eight channel slots: add, edit and remove channels, or add one to several identities at once |
-| **Nodes & map** | Nodes heard, with signal, hops and position on a map. A node's drawer sends a traceroute, NodeInfo request or message from the identity picked in **Send from** |
+| **Nodes & map** | Nodes heard, with signal, hops and position on a map. A node's drawer sends a traceroute, NodeInfo request or message from the identity picked in **Send from**, and [stars, mutes or ignores](#star-mute-and-ignore) it |
 | **Packets** | Live packet log with decoded summaries |
 | **Statistics** | Airtime per identity, traffic and RF history |
 | **Links** | UDP multicast and each MQTT connection's state and counters |
@@ -109,3 +109,23 @@ primary channel becomes the new radio's. Connected apps reconnect, and unsent me
 doing, with the problems listed; the installed or Docker choice and the meshtasticd program or
 image; the API port base; and a table of every running instance (radio, port, state, restarts, last
 error). See [meshtasticd nodes](meshtasticd-nodes.md).
+
+## Star, mute and ignore
+
+On **Nodes & map**, press the star beside a node, or open it for all three:
+
+![A node opened, with Star, Mute and Ignore at the top](images/nodes-star-mute-ignore.png)
+
+| | What it does |
+| --- | --- |
+| **Star** | Keeps the node at the top of the list. Your identities keep its key, so messages to it go on working |
+| **Mute** | Its messages still arrive, but don't count as unread |
+| **Ignore** | Nothing it sends is received, relayed, passed to MQTT or shown to plugins. Packets still lists its packets, marked *ignored* |
+
+- There is one list for the whole site: every radio and every identity.
+- An app connected to an identity can change it too. Other apps see the change when they next connect.
+- To ignore a node you haven't heard, choose **Ignored**, then **Ignore by ID**.
+- A star doesn't change what the relay repeats. For that, pick the node under Configuration → Relay
+  with the *Client base* role.
+- The list is kept in `marks.json` in the state directory. The first time each node connects, whatever
+  you had already starred, muted or ignored in an app is added to it.

@@ -417,6 +417,7 @@ func (s *Session) forward(p *pb.MeshPacket) {
 		return
 	}
 	if p.To == s.id.NodeNum {
+		s.noteMark(p)
 		// The node answers its own admin messages and requests; the replies come back to every
 		// client of the identity with this packet's id.
 		if err := s.host.Send(s.id, p); err != nil {

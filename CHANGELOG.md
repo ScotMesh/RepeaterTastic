@@ -5,6 +5,18 @@ What changed in each release, in the order they happened. Dates are when the tag
 The version is whatever `git describe` says, so a build between releases calls itself
 `v0.5.0-3-gabc1234`: three commits after v0.5.0.
 
+## Unreleased
+
+**Star, mute and ignore nodes.** From Nodes & map, or from the Meshtastic app on any identity. There is
+one list for the whole site, so every radio and identity agrees.
+
+- **Star** keeps a node at the top. It doesn't change what the relay repeats: that stays under
+  Configuration → Relay.
+- **Mute** keeps its messages out of the unread count.
+- **Ignore** stops everything a node sends: not received, relayed, passed to MQTT or shown to plugins.
+  Packets still lists it, marked *ignored*. You can ignore a node by ID before hearing it.
+- Fixed: a star or ignore set in one identity's app was lost when another identity connected.
+
 ## v0.5.0 — 2026-09-24
 
 **Sensors.** A sensor on the machine running RepeaterTastic can now be published by any of your

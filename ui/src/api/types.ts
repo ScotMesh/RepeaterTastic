@@ -6,7 +6,7 @@ export type RelayRole = 'client' | 'client_base' | 'client_mute' | 'router' | 'r
 /** Meshtastic rebroadcast modes ('' = all). */
 export type RebroadcastMode = '' | 'all' | 'all_skip_decoding' | 'local_only' | 'known_only' | 'none' | 'core_portnums_only'
 export type ChannelRole = 'PRIMARY' | 'SECONDARY' | 'DISABLED'
-export type PacketKind = 'ours' | 'relayed' | 'dup' | 'undecryptable' | 'delivered' | 'local'
+export type PacketKind = 'ours' | 'relayed' | 'dup' | 'undecryptable' | 'delivered' | 'local' | 'ignored'
 export type MessageStatus = 'queued' | 'sent' | 'acked' | 'failed' | 'received'
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error'
 export type StatsWindow = '1h' | '24h' | '7d'
@@ -197,6 +197,10 @@ export interface MeshNode {
   hops_away: number | null
   via_mqtt: boolean
   local: boolean
+  /** The operator's marks, the same for the whole site. */
+  favorite?: boolean
+  ignored?: boolean
+  muted?: boolean
   next_hop: number | null
   position: { lat: number; lon: number; alt: number; time: number } | null
   telemetry: { battery: number; voltage: number; channel_util: number; air_util_tx: number } | null

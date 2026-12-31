@@ -187,3 +187,32 @@ func TestDeleteNodeAndSightings(t *testing.T) {
 		t.Fatalf("sightings of a deleted node = %v", list)
 	}
 }
+
+func TestMarkNode(t *testing.T) {
+	env := newTestEnv(t, nil)
+	tok := env.signIn(t)
+	const path = "/api/v1/nodes/!0000abcd/marks"
+	code, n, _ := call(t, env.srv, "PUT", path, tok, map[string]any{"favorite": true, "muted": true})
+	if code != 200 || n["favorite"] != true || n["muted"] != true || n["ignored"] != false {
+		t.Fatalf("star and mute: %d %v", code, n)
+	}
+	code, n, _ = call(t, env.srv, "PUT", path, tok, map[string]any{"ignored": true})
+	if code != 200 || n["favorite"] != false || n["muted"] != true || n["ignored"] != true {
+		t.Fatalf("ignore: %d %v", code, n)
+	}
+	_, _, list := call(t, env.srv, "GET", "/api/v1/nodes?radio=all", tok, nil)
+	found := false
+	for _, x := range list {
+		m := x.(map[string]any)
+		found = found || m["node_id"] == "!0000abcd" && m["ignored"] == true
+	}
+	if !found {
+		t.Fatalf("an ignored node not heard yet isn't listed: %v", list)
+	}
+	if code, _, _ := call(t, env.srv, "PUT", "/api/v1/nodes/zzz/marks", tok, map[string]any{}); code != 400 {
+		t.Fatalf("bad id: %d", code)
+	}
+	if code, _, _ := call(t, env.srv, "PUT", "/api/v1/nodes/"+env.host.Relay().NodeID()+"/marks", tok, map[string]any{"ignored": true}); code != http.StatusConflict {
+		t.Fatalf("own node: %d", code)
+	}
+}

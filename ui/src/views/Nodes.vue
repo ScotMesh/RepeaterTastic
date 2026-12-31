@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, ref } from 'vue'
-import { ArrowDown, ArrowUp, Lock, Search } from '@lucide/vue'
+import { ArrowDown, ArrowUp, Ban, BellOff, Lock, Search, Star } from '@lucide/vue'
 import type { MeshNode } from '@/api/types'
 import { live, radioName } from '@/store/live'
 import NodeAvatar from '@/components/ui/NodeAvatar.vue'
 import NodeDrawer from '@/components/nodes/NodeDrawer.vue'
+import IgnoreNodeModal from '@/components/nodes/IgnoreNodeModal.vue'
 import RadioFilter from '@/components/ui/RadioFilter.vue'
 import Spinner from '@/components/ui/Spinner.vue'
+import { setMarks } from '@/composables/marks'
 import { now } from '@/composables/now'
 import { hwLabel, relTime, roleLabel, snrClass } from '@/lib/format'
 
@@ -36,8 +38,9 @@ function setView(v: View) {
 }
 
 const q = ref('')
-const scope = ref<'all' | 'active' | 'local' | 'key'>('all')
+const scope = ref<'all' | 'active' | 'starred' | 'local' | 'key' | 'ignored'>('all')
 const radioFilter = ref('all')
+const ignoring = ref(false)
 const severalRadios = computed(() => live.radios.length > 1)
 /** The radios that heard this node; own identities (empty heard_by) show their own radio. */
 function nodeRadios(n: MeshNode): string[] {
@@ -78,6 +81,8 @@ const filtered = computed(() => {
   const list = all.value.filter((n) => {
     if (scope.value === 'active' && (n.local || now.value - n.last_heard > 2 * 3_600_000)) return false
     if (scope.value === 'local' && !n.local) return false
+    if (scope.value === 'starred' && !n.favorite) return false
+    if (scope.value === 'ignored' && !n.ignored) return false
     if (scope.value === 'key' && !n.has_public_key) return false
     if (!term) return true
     return n.long_name.toLowerCase().includes(term) || n.short_name.toLowerCase().includes(term) || n.node_id.includes(term) || n.hw_model.toLowerCase().includes(term)
@@ -92,13 +97,16 @@ const filtered = computed(() => {
       case 'hw': return n.hw_model
     }
   }
-  return list.sort((a, b) => compareVals(val(a), val(b)) * sortDir.value)
+  // Starred nodes stay on top whatever the column.
+  return list.sort((a, b) => Number(!!b.favorite) - Number(!!a.favorite) || compareVals(val(a), val(b)) * sortDir.value)
 })
 const counts = computed(() => ({
   all: all.value.length,
   active: all.value.filter((n) => !n.local && now.value - n.last_heard < 2 * 3_600_000).length,
   local: all.value.filter((n) => n.local).length,
   key: all.value.filter((n) => n.has_public_key).length,
+  starred: all.value.filter((n) => n.favorite).length,
+  ignored: all.value.filter((n) => n.ignored).length,
   positioned: filtered.value.filter((n) => n.position).length,
 }))
 
@@ -139,12 +147,15 @@ const cols = computed<{ key: SortKey; label: string; cls?: string }[]>(() => [
         <Search class="pointer-events-none absolute left-3 top-2.5 size-4 text-ink-3" />
         <input id="nodes-search" v-model="q" aria-label="Search nodes" class="input pl-9" placeholder="Search name, id or hardware" />
       </div>
-      <div class="seg">
+      <div class="seg max-w-full overflow-x-auto [&>button]:shrink-0 [&>button]:whitespace-nowrap">
         <button type="button" :aria-pressed="scope === 'all'" @click="scope = 'all'">All {{ counts.all }}</button>
         <button type="button" :aria-pressed="scope === 'active'" @click="scope = 'active'">Active {{ counts.active }}</button>
+        <button type="button" :aria-pressed="scope === 'starred'" @click="scope = 'starred'">Starred {{ counts.starred }}</button>
         <button type="button" :aria-pressed="scope === 'local'" @click="scope = 'local'">Local {{ counts.local }}</button>
         <button type="button" :aria-pressed="scope === 'key'" @click="scope = 'key'">With key {{ counts.key }}</button>
+        <button type="button" :aria-pressed="scope === 'ignored'" @click="scope = 'ignored'">Ignored {{ counts.ignored }}</button>
       </div>
+      <button v-if="scope === 'ignored'" type="button" class="btn btn-sm" @click="ignoring = true"><Ban class="size-3.5" />Ignore by ID</button>
       <RadioFilter v-model="radioFilter" id="nodes-radio" />
     </div>
 
@@ -168,15 +179,26 @@ const cols = computed<{ key: SortKey; label: string; cls?: string }[]>(() => [
               <tr
                 v-for="n in filtered"
                 :key="n.node_id"
-                :class="['row-link', selected === n.node_id ? '!bg-brand/8' : '']"
+                :class="['row-link', selected === n.node_id ? '!bg-brand/8' : '', n.ignored ? 'opacity-55' : '']"
                 @click="selected = n.node_id"
               >
                 <td class="min-w-52">
                   <div class="flex items-center gap-2.5">
+                    <button
+                      v-if="!n.local"
+                      type="button"
+                      class="-m-1.5 shrink-0 p-1.5 hover:text-warn"
+                      :class="n.favorite ? 'text-warn' : 'text-ink-3/60'"
+                      :aria-pressed="!!n.favorite"
+                      :aria-label="`Star ${n.long_name}`"
+                      :title="n.favorite ? 'Remove star' : 'Star'"
+                      @click.stop="setMarks(n.node_id, { favorite: !n.favorite })"
+                    ><Star class="size-4" :fill="n.favorite ? 'currentColor' : 'none'" /></button>
+                    <span v-else class="w-4 shrink-0" />
                     <NodeAvatar :id="n.node_id" :short="n.short_name" size="sm" :local="n.local" />
                     <div class="min-w-0 leading-tight">
                       <div class="truncate font-medium">{{ n.long_name }}</div>
-                      <div class="mono text-2xs text-ink-3">{{ n.node_id }}<span v-if="n.via_mqtt" class="font-sans"> · MQTT</span></div>
+                      <div class="mono text-2xs text-ink-3">{{ n.node_id }}<span v-if="n.via_mqtt" class="font-sans"> · MQTT</span><BellOff v-if="n.muted" class="ml-1 inline size-3" aria-label="muted" /><Ban v-if="n.ignored" class="ml-1 inline size-3" aria-label="ignored" /></div>
                     </div>
                   </div>
                 </td>
@@ -200,7 +222,9 @@ const cols = computed<{ key: SortKey; label: string; cls?: string }[]>(() => [
               </tr>
             </tbody>
           </table>
-          <div v-if="!filtered.length" class="empty">No nodes match.</div>
+          <div v-if="!filtered.length" class="empty">
+            {{ scope === 'starred' && !counts.starred ? 'No starred nodes yet. Press the star next to a node to keep it on top.' : scope === 'ignored' && !counts.ignored ? 'No ignored nodes.' : 'No nodes match.' }}
+          </div>
         </div>
       </section>
 
@@ -220,5 +244,6 @@ const cols = computed<{ key: SortKey; label: string; cls?: string }[]>(() => [
     </div>
 
     <NodeDrawer :node-id="selected" @close="selected = null" />
+    <IgnoreNodeModal v-model="ignoring" />
   </div>
 </template>

@@ -14,7 +14,7 @@ import { toastError } from '@/composables/toast'
 import { portLabel } from '@/lib/format'
 
 const PORTS = ['TEXT_MESSAGE_APP', 'POSITION_APP', 'NODEINFO_APP', 'TELEMETRY_APP', 'ROUTING_APP', 'TRACEROUTE_APP', 'NEIGHBORINFO_APP', 'STORE_FORWARD_APP', 'ADMIN_APP', 'RANGE_TEST_APP', 'WAYPOINT_APP']
-const KINDS: PacketKind[] = ['ours', 'delivered', 'relayed', 'dup', 'undecryptable', 'local']
+const KINDS: PacketKind[] = ['ours', 'delivered', 'relayed', 'dup', 'undecryptable', 'ignored', 'local']
 const RANGES = [
   { id: '', label: 'Any time' },
   { id: '15m', label: 'Last 15 min', ms: 15 * 60_000 },
